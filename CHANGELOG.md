@@ -14,6 +14,8 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ### Changed
 
+- Updated to Minecraft `26.4`: Spigot API `26.4-R0.1-SNAPSHOT`, Purpur `api-version` `26.4`. Paper API still resolves the newest build (26.4 is currently alpha only).
+
 ### Fixed
 
 ### Removed
