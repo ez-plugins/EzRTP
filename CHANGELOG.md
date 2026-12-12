@@ -14,11 +14,21 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ### Changed
 
+### Fixed
+
+### Removed
+
+---
+
+## [3.5.0] - 2026-12-12
+
+### Changed
+
 - Updated to Minecraft `26.4`: Spigot API `26.4-R0.1-SNAPSHOT`, Purpur `api-version` `26.4`. Paper API still resolves the newest build (26.4 is currently alpha only).
 
 ### Fixed
 
-### Removed
+- Fixed every `/rtp` failing with `argument type mismatch` when `protection.avoid-claims` is enabled with the `worldguard` provider (#154). `WorldGuardProtectionProvider` picked the first one-argument `BukkitAdapter.adapt` and `RegionManager.getApplicableRegions` method by name, which is often the wrong overload; the overloads are now selected by parameter type. Region-manager lookups also catch `RuntimeException`, so a failed claim check logs a warning and treats the spot as unprotected instead of failing the whole search.
 
 ---
 
