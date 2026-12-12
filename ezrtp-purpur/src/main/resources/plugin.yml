@@ -1,7 +1,7 @@
 name: EzRTPPurpurModule
 version: ${project.version}
 main: com.skyblockexp.ezrtp.paper.EzRtpPaperModulePlugin
-api-version: '26.1.2'
+api-version: '26.4'
 description: Purpur platform module for EzRTP runtime adapters.
 folia-supported: true
 depend: [EzRTP]
