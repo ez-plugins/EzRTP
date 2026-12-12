@@ -79,7 +79,7 @@ public final class WorldGuardProtectionProvider implements ProtectionProvider {
             containerGet = findMethod(container.getClass(), "get", 1);
 
             Class<?> bukkitAdapterClass = Class.forName("com.sk89q.worldedit.bukkit.BukkitAdapter");
-            adaptMethod = findMethod(bukkitAdapterClass, "adapt", 1);
+            adaptMethod = findAdaptWorldMethod(bukkitAdapterClass);
 
             Class<?> blockVector3Class = Class.forName("com.sk89q.worldedit.math.BlockVector3");
             atMethod = findMethod(blockVector3Class, "at", 3);
@@ -205,7 +205,7 @@ public final class WorldGuardProtectionProvider implements ProtectionProvider {
             }
             try {
                 Object vector = blockVector3AtMethod.invoke(null, location.getBlockX(), location.getBlockY(), location.getBlockZ());
-                Method getApplicable = findMethod(manager.getClass(), "getApplicableRegions", 1);
+                Method getApplicable = findApplicableRegionsMethod(manager.getClass(), vector.getClass());
                 Object regions = getApplicable.invoke(manager, vector);
                 if (regions == null) {
                     return false;
@@ -288,7 +288,7 @@ public final class WorldGuardProtectionProvider implements ProtectionProvider {
                         return false;
                     }
                 }
-            } catch (IllegalAccessException | InvocationTargetException ex) {
+            } catch (IllegalAccessException | InvocationTargetException | RuntimeException ex) {
                 logger.log(Level.WARNING, "Failed to query WorldGuard regions for RTP protection check.", ex);
                 return false;
             }
@@ -304,7 +304,7 @@ public final class WorldGuardProtectionProvider implements ProtectionProvider {
         }
         try {
             return wg6GetRegionManagerMethod.invoke(wg6PluginInstance, world);
-        } catch (IllegalAccessException | InvocationTargetException ex) {
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException ex) {
             logger.log(Level.WARNING, "Unable to access WorldGuard region manager for world " + world.getName(), ex);
             return null;
         }
@@ -358,10 +358,39 @@ public final class WorldGuardProtectionProvider implements ProtectionProvider {
         try {
             Object adapted = bukkitAdapterAdaptMethod.invoke(null, world);
             return regionContainerGetMethod.invoke(regionContainer, adapted);
-        } catch (IllegalAccessException | InvocationTargetException ex) {
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException ex) {
             logger.log(Level.WARNING, "Unable to access WorldGuard region manager for world " + world.getName(), ex);
             return null;
         }
+    }
+
+    /**
+     * BukkitAdapter has many one-argument {@code adapt} overloads (Location, Biome, Player, ...).
+     * Select the one that accepts a Bukkit {@link World} instead of the first one found.
+     */
+    static Method findAdaptWorldMethod(Class<?> adapterClass) {
+        for (Method m : adapterClass.getMethods()) {
+            if (m.getName().equals("adapt")
+                    && m.getParameterCount() == 1
+                    && m.getParameterTypes()[0].isAssignableFrom(World.class)
+                    && m.getParameterTypes()[0] != Object.class
+                    && !m.getReturnType().equals(World.class)) {
+                return m;
+            }
+        }
+        throw new RuntimeException("Method not found: " + adapterClass.getName() + ".adapt(org.bukkit.World)");
+    }
+
+    /** RegionManager has getApplicableRegions(BlockVector3) and (ProtectedRegion); pick by argument type. */
+    private static Method findApplicableRegionsMethod(Class<?> managerClass, Class<?> vectorClass) {
+        for (Method m : managerClass.getMethods()) {
+            if (m.getName().equals("getApplicableRegions")
+                    && m.getParameterCount() == 1
+                    && m.getParameterTypes()[0].isAssignableFrom(vectorClass)) {
+                return m;
+            }
+        }
+        throw new RuntimeException("Method not found: " + managerClass.getName() + ".getApplicableRegions(" + vectorClass.getName() + ")");
     }
 
     private static Method findMethod(Class<?> cls, String name, int paramCount) {
