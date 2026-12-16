@@ -9,7 +9,11 @@ public enum Material implements Keyed {
     NETHERRACK,
     END_STONE,
     ENDER_PEARL,
-    DIAMOND_SWORD;
+    DIAMOND_SWORD,
+    AIR,
+    STONE,
+    WATER,
+    BUBBLE_COLUMN;
 
     public static Material matchMaterial(String name) {
         if (name == null || name.isBlank()) {
@@ -20,6 +24,10 @@ public enum Material implements Keyed {
         } catch (IllegalArgumentException exception) {
             return null;
         }
+    }
+
+    public boolean isSolid() {
+        return this != AIR && this != WATER && this != BUBBLE_COLUMN;
     }
 
     /**

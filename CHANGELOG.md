@@ -12,9 +12,18 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ### Added
 
+- `chunk-loading.only-generated-chunks` in `rtp.yml` (default `false`): search only chunks that already exist, so RTP never generates terrain.
+- `safety.water.reject-surface` in `rtp.yml` (default `false`): never teleport players onto a water surface.
+
 ### Changed
 
+- Every RTP search is now limited to 60 seconds and 32 chunk loads by default, with or without biome filters. In `rtp.yml`, `0` for these limits now means the safe default instead of unlimited; use `-1` for unlimited.
+
 ### Fixed
+
+- On Spigot/Bukkit, chunk loads are now spaced in real time, so loads no longer follow each other back to back after a lag spike.
+- Paper without the `ezrtp-paper` module no longer loads chunks unthrottled on the main thread, which could freeze the server.
+- The cached-location fallback no longer returns biomes that the include/exclude filters reject.
 
 ### Removed
 

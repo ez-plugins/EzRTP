@@ -236,6 +236,26 @@ class BiomeLocationCacheTest {
     }
     
     @Test
+    void testRandomCachedLocationCanSkipWaterSurfaces() {
+        Location onWater = createMockLocation(world, 100, 64, 100, Biome.PLAINS);
+        org.bukkit.block.Block water = mock(org.bukkit.block.Block.class);
+        when(water.getType()).thenReturn(org.bukkit.Material.WATER);
+        when(onWater.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN)).thenReturn(water);
+        cache.cache(onWater);
+
+        assertNull(cache.getRandomCachedLocation(world, biome -> true, true), "Water entry should be passed over");
+        assertNotNull(cache.getRandomCachedLocation(world, biome -> true, false), "Entry should still be cached");
+    }
+
+    @Test
+    void testRandomCachedLocationOnlyReturnsAllowedBiomes() {
+        cache.cache(createMockLocation(world, 100, 64, 100, Biome.DESERT));
+
+        assertNull(cache.getRandomCachedLocation(world, biome -> biome != Biome.DESERT, false));
+        assertNotNull(cache.getRandomCachedLocation(world, biome -> biome == Biome.DESERT, false));
+    }
+
+    @Test
     void testGetRandomCachedLocationReturnsNullWhenCacheEmpty() {
         // Don't cache any locations
         Location retrieved = cache.getRandomCachedLocation(world);

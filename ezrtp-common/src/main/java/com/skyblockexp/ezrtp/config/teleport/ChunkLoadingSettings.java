@@ -75,8 +75,15 @@ public final class ChunkLoadingSettings {
 
     private final PaperAsyncApiMode usePaperAsyncApi;
     private final LegacyThrottleSettings legacyThrottle;
+    private final boolean onlyGeneratedChunks;
 
     public ChunkLoadingSettings(PaperAsyncApiMode usePaperAsyncApi, LegacyThrottleSettings legacyThrottle) {
+        this(usePaperAsyncApi, legacyThrottle, false);
+    }
+
+    public ChunkLoadingSettings(PaperAsyncApiMode usePaperAsyncApi, LegacyThrottleSettings legacyThrottle,
+                                boolean onlyGeneratedChunks) {
+        this.onlyGeneratedChunks = onlyGeneratedChunks;
         this.usePaperAsyncApi = usePaperAsyncApi != null ? usePaperAsyncApi : PaperAsyncApiMode.AUTO_DETECT;
         this.legacyThrottle = legacyThrottle != null ? legacyThrottle : LegacyThrottleSettings.defaults();
     }
@@ -89,6 +96,11 @@ public final class ChunkLoadingSettings {
      */
     public ChunkLoadingSettings(boolean enabled, long processingIntervalTicks, int maxChunksPerTick) {
         this(PaperAsyncApiMode.AUTO_DETECT, new LegacyThrottleSettings(enabled, processingIntervalTicks, maxChunksPerTick));
+    }
+
+    /** Whether searches skip chunks that have never been generated. */
+    public boolean isOnlyGeneratedChunks() {
+        return onlyGeneratedChunks;
     }
 
     public PaperAsyncApiMode getUsePaperAsyncApi() {
@@ -129,6 +141,8 @@ public final class ChunkLoadingSettings {
             return def;
         }
 
+        boolean onlyGenerated = section.getBoolean("only-generated-chunks", def.isOnlyGeneratedChunks());
+
         // New format: has use-paper-async-api or legacy-throttle sub-section.
         // Old (legacy) flat format: has enabled/interval-ticks/max-chunks-per-tick at the top level.
         boolean hasNewKey = section.contains("use-paper-async-api") || section.isConfigurationSection("legacy-throttle");
@@ -137,7 +151,7 @@ public final class ChunkLoadingSettings {
             PaperAsyncApiMode mode = PaperAsyncApiMode.fromString(modeStr, def.getUsePaperAsyncApi());
             ConfigurationSection legacySection = section.getConfigurationSection("legacy-throttle");
             LegacyThrottleSettings legacy = LegacyThrottleSettings.fromSection(legacySection, def.getLegacyThrottle());
-            return new ChunkLoadingSettings(mode, legacy);
+            return new ChunkLoadingSettings(mode, legacy, onlyGenerated);
         }
 
         // Legacy flat format — silently migrate.
@@ -146,6 +160,7 @@ public final class ChunkLoadingSettings {
         int maxChunks = section.getInt("max-chunks-per-tick", def.getLegacyThrottle().getMaxChunksPerTick());
         return new ChunkLoadingSettings(
                 PaperAsyncApiMode.AUTO_DETECT,
-                new LegacyThrottleSettings(enabled, interval, maxChunks));
+                new LegacyThrottleSettings(enabled, interval, maxChunks),
+                onlyGenerated);
     }
 }

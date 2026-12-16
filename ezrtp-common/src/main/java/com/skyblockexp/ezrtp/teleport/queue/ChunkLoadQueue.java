@@ -22,6 +22,8 @@ public final class ChunkLoadQueue {
 
     private static final long DEFAULT_PROCESSING_INTERVAL_TICKS = 1L; // Process every tick
     private static final int DEFAULT_MAX_CHUNKS_PER_TICK = 1; // Maximum chunks to load per tick
+    private static final long NANOS_PER_TICK = 50_000_000L;
+    private static final long MAX_BLOCKING_BACKOFF_NANOS = 5_000_000_000L;
 
     private final JavaPlugin plugin;
     private final ChunkLoadStrategy chunkLoadStrategy;
@@ -43,6 +45,8 @@ public final class ChunkLoadQueue {
     private final AtomicBoolean schedulerFallbackLogged = new AtomicBoolean(false);
     private volatile long minFreeMemoryMb = 256L; // Default 256MB minimum free memory
     private volatile RtpStatistics statistics;
+    /** {@link System#nanoTime()} before which no further blocking load is started. */
+    private volatile long nextBlockingLoadNanos = System.nanoTime();
 
     public ChunkLoadQueue(JavaPlugin plugin, ChunkLoadStrategy chunkLoadStrategy, PlatformScheduler scheduler) {
         this.plugin = plugin;
@@ -133,6 +137,29 @@ public final class ChunkLoadQueue {
      * @return Future that completes with the loaded chunk
      */
     public CompletableFuture<Chunk> requestChunkLoad(World world, int chunkX, int chunkZ) {
+        return request(world, chunkX, chunkZ, false);
+    }
+
+    /**
+     * Like {@link #requestChunkLoad}, but never generates terrain: completes with {@code null}
+     * when the chunk is not fully generated.
+     */
+    public CompletableFuture<Chunk> requestExistingChunkLoad(World world, int chunkX, int chunkZ) {
+        return request(world, chunkX, chunkZ, true);
+    }
+
+    private CompletableFuture<Chunk> load(World world, int chunkX, int chunkZ, boolean existingOnly) {
+        // Spigot reports half-generated chunks as generated, and a plain load finishes generating
+        // them. loadChunk(x, z, false) refuses them instead. Asynchronous (Paper) loaders do not
+        // need this: Paper only reports fully generated chunks.
+        if (existingOnly && !chunkLoadStrategy.isAsynchronous()) {
+            return CompletableFuture.completedFuture(
+                    world.loadChunk(chunkX, chunkZ, false) ? world.getChunkAt(chunkX, chunkZ) : null);
+        }
+        return chunkLoadStrategy.loadChunk(world, chunkX, chunkZ);
+    }
+
+    private CompletableFuture<Chunk> request(World world, int chunkX, int chunkZ, boolean existingOnly) {
         // Async-passthrough fast-path: bypass the throttle queue entirely.
         // Used on Paper 1.21+ where getChunkAtAsync() is genuinely non-blocking.
         if (asyncPassthrough) {
@@ -143,7 +170,7 @@ public final class ChunkLoadQueue {
                         future.complete(world.getChunkAt(chunkX, chunkZ));
                         return;
                     }
-                    CompletableFuture<Chunk> loadFuture = chunkLoadStrategy.loadChunk(world, chunkX, chunkZ);
+                    CompletableFuture<Chunk> loadFuture = load(world, chunkX, chunkZ, existingOnly);
                     boolean isAsync = !loadFuture.isDone();
                     loadFuture.whenComplete((chunk, ex) -> {
                         RtpStatistics stats = statistics;
@@ -167,6 +194,16 @@ public final class ChunkLoadQueue {
             // If disabled, load immediately without queueing
             CompletableFuture<Chunk> future = new CompletableFuture<>();
             scheduler.executeRegion(world, chunkX, chunkZ, () -> {
+                if (existingOnly) {
+                    load(world, chunkX, chunkZ, true).whenComplete((chunk, ex) -> {
+                        if (ex != null) {
+                            future.completeExceptionally(ex);
+                        } else {
+                            future.complete(chunk);
+                        }
+                    });
+                    return;
+                }
                 world.loadChunk(chunkX, chunkZ);
                 future.complete(world.getChunkAt(chunkX, chunkZ));
             });
@@ -174,7 +211,7 @@ public final class ChunkLoadQueue {
         }
 
         CompletableFuture<Chunk> future = new CompletableFuture<>();
-        ChunkLoadRequest request = new ChunkLoadRequest(world, chunkX, chunkZ, future);
+        ChunkLoadRequest request = new ChunkLoadRequest(world, chunkX, chunkZ, existingOnly, future);
         queue.offer(request);
 
         // Start processing if not already running
@@ -249,6 +286,12 @@ public final class ChunkLoadQueue {
             return;
         }
 
+        // Ticks alone do not space out blocking loads: after a stall the server runs the missed
+        // ticks back to back, so also wait in real time.
+        if (System.nanoTime() - nextBlockingLoadNanos < 0) {
+            return;
+        }
+
         // Check memory and adjust processing rate
         int effectiveMaxChunks = maxChunksPerTick;
         if (minFreeMemoryMb > 0) {
@@ -286,9 +329,13 @@ public final class ChunkLoadQueue {
                         request.future().complete(world.getChunkAt(chunkX, chunkZ));
                         return;
                     }
+                    long loadStarted = System.nanoTime();
                     java.util.concurrent.CompletableFuture<Chunk> loadFuture =
-                            chunkLoadStrategy.loadChunk(world, chunkX, chunkZ);
+                            load(world, chunkX, chunkZ, request.existingOnly());
                     boolean isAsync = !loadFuture.isDone();
+                    if (!isAsync) {
+                        backOffAfterBlockingLoad(loadStarted);
+                    }
                     loadFuture.whenComplete((chunk, ex) -> {
                         RtpStatistics stats = statistics;
                         if (stats != null) {
@@ -309,6 +356,19 @@ public final class ChunkLoadQueue {
             request.future().completeExceptionally(e);
             plugin.getLogger().warning("Failed to load chunk: " + e.getMessage());
         }
+    }
+
+    /**
+     * Spaces blocking loads by the configured interval in real time, and gives the main thread at
+     * least as long to run as the load blocked it (capped).
+     */
+    private void backOffAfterBlockingLoad(long loadStarted) {
+        long finished = System.nanoTime();
+        // Counted from the start of the load, less half a tick of jitter, so that on a healthy
+        // server the run scheduled one interval later is not skipped.
+        long intervalOver = loadStarted + processingIntervalTicks * NANOS_PER_TICK - NANOS_PER_TICK / 2;
+        long recovered = finished + Math.min(finished - loadStarted, MAX_BLOCKING_BACKOFF_NANOS);
+        nextBlockingLoadNanos = intervalOver - recovered > 0 ? intervalOver : recovered;
     }
 
     /**
@@ -366,6 +426,11 @@ public final class ChunkLoadQueue {
             World world = request.world();
             int chunkX = request.chunkX();
             int chunkZ = request.chunkZ();
+            if (request.existingOnly()) {
+                boolean loaded = world.loadChunk(chunkX, chunkZ, false);
+                request.future().complete(loaded ? world.getChunkAt(chunkX, chunkZ) : null);
+                return;
+            }
             world.loadChunk(chunkX, chunkZ);
             request.future().complete(world.getChunkAt(chunkX, chunkZ));
         } catch (Exception e) {
@@ -381,6 +446,7 @@ public final class ChunkLoadQueue {
             World world,
             int chunkX,
             int chunkZ,
+            boolean existingOnly,
             CompletableFuture<Chunk> future
     ) {}
 }

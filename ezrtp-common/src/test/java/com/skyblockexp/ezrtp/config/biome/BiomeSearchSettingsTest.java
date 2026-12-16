@@ -13,23 +13,29 @@ class BiomeSearchSettingsTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void defaults_hasUnlimitedBudget() {
+    void defaults_limitEverySearch() {
         BiomeSearchSettings s = BiomeSearchSettings.defaults();
-        assertEquals(0, s.getMaxWallClockMillis());
-        assertEquals(0, s.getMaxChunkLoads());
+        assertEquals(60_000, s.getMaxWallClockMillis());
+        assertEquals(32, s.getMaxChunkLoads());
+        assertEquals(8000, s.getMaxWallClockMillisRare());
+        assertEquals(16, s.getMaxChunkLoadsRare());
         assertTrue(s.isAsyncMode());
         assertEquals(BiomeSearchSettings.FailoverMode.CACHE, s.getFailoverMode());
     }
 
     @Test
-    void filterAwareDefaults_hasTighterBudget() {
-        BiomeSearchSettings s = BiomeSearchSettings.filterAwareDefaults();
-        assertEquals(100, s.getMaxWallClockMillis());
-        assertEquals(10, s.getMaxChunkLoads());
-        assertEquals(8000, s.getMaxWallClockMillisRare());
-        assertEquals(16, s.getMaxChunkLoadsRare());
-        assertTrue(s.isAsyncMode());
-        assertEquals(BiomeSearchSettings.FailoverMode.CACHE, s.getFailoverMode());
+    void fromConfiguration_zeroSelectsDefaultAndNegativeRemovesLimit() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("max-total-time-ms", 0);
+        cfg.set("max-chunk-loads", 0);
+        cfg.set("max-total-time-ms-rare", -1);
+        cfg.set("max-chunk-loads-rare", -1);
+
+        BiomeSearchSettings s = BiomeSearchSettings.fromConfiguration(cfg, BiomeSearchSettings.defaults());
+        assertEquals(60_000, s.getMaxWallClockMillis());
+        assertEquals(32, s.getMaxChunkLoads());
+        assertEquals(0, s.getMaxWallClockMillisRare());
+        assertEquals(0, s.getMaxChunkLoadsRare());
     }
 
     // -----------------------------------------------------------------------
@@ -187,7 +193,7 @@ class BiomeSearchSettingsTest {
 
     @Test
     void fromConfiguration_nullSection_returnsFallback() {
-        BiomeSearchSettings fallback = BiomeSearchSettings.filterAwareDefaults();
+        BiomeSearchSettings fallback = BiomeSearchSettings.defaults();
         BiomeSearchSettings s = BiomeSearchSettings.fromConfiguration(null, fallback);
         assertEquals(fallback, s);
     }
@@ -195,6 +201,6 @@ class BiomeSearchSettingsTest {
     @Test
     void fromConfiguration_nullSectionAndNullFallback_returnsDefaults() {
         BiomeSearchSettings s = BiomeSearchSettings.fromConfiguration(null, null);
-        assertEquals(0, s.getMaxWallClockMillis());
+        assertEquals(60_000, s.getMaxWallClockMillis());
     }
 }

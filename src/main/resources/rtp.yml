@@ -91,6 +91,10 @@ safety:
     # NOTE: the old key 'place-dirt-on-surface' is deprecated; use 'place-block-on-surface'.
     place-block-on-surface: true
     material: ICE
+    # Set to true to never teleport players onto a water surface. Searches reject those spots,
+    # so ocean-heavy worlds load more chunks per search. Pregenerate the RTP area (e.g. with Chunky),
+    # especially on Spigot/Bukkit where chunks load on the main thread.
+    reject-surface: false
   recovery:
     enabled: true
     max-vertical-adjust: 6
@@ -101,13 +105,18 @@ safety:
     max-surface-scan-depth-nether: 128
 
 # Global chunk loading configuration.
-# use-paper-async-api: auto-detect  -> bypass the throttle queue on Paper 1.21+ (recommended)
+# use-paper-async-api: auto-detect  -> bypass the throttle queue on Paper 1.21+ (recommended);
+#                                      needs the ezrtp-paper module, otherwise loads stay throttled
 #                      always        -> bypass unconditionally (safe on all platforms; Bukkit/Spigot get a sync-completed future)
 #                      never         -> always use the legacy throttle regardless of platform
 # The legacy-throttle sub-section is used when the async API is not in use (Spigot, old Paper,
 # or when use-paper-async-api is set to 'never').
 chunk-loading:
   use-paper-async-api: auto-detect
+  # Set to true to search only chunks that already exist, so RTP never generates terrain.
+  # Avoids lag spikes on Spigot/Bukkit. Pregenerate the RTP radius first (e.g. with Chunky),
+  # otherwise searches fail often.
+  only-generated-chunks: false
   legacy-throttle:
     enabled: true
     interval-ticks: 10
@@ -157,17 +166,16 @@ biomes:
     # Useful for temporarily lifting biome restrictions without removing lists.
     enabled: true
     performance-budget:
-      # Wall-clock timeout for normal searches (0 = unlimited).
-      # When include/exclude lists are active the plugin automatically tightens
-      # this to 100 ms if you leave it at 0 — set an explicit value to override.
+      # These limits apply to every search, with or without biome filters.
+      # For the time and chunk-load limits: 0 = safe default, -1 = unlimited.
+      # Wall-clock timeout for normal searches (millis; default 60000).
       max-total-time-ms: 0
-      # Wall-clock timeout for rare-biome searches (millis; 0 = unlimited).
+      # Wall-clock timeout for rare-biome searches (millis; default 8000).
       max-total-time-ms-rare: 8000
       # Maximum biome rejections before giving up (0 = unlimited).
       max-biome-rejections: 0
       max-biome-rejections-rare: 64
-      # Maximum chunk loads per search (0 = unlimited).
-      # Same auto-tightening applies as max-total-time-ms: defaults to 10 when filters active.
+      # Maximum chunk loads per search (default 32, rare-biome searches 16).
       max-chunk-loads: 0
       max-chunk-loads-rare: 16
       # Minimum attempts when biome filters are active.

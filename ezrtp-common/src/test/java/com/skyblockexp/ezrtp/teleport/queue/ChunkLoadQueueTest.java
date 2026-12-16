@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 /**
@@ -73,6 +74,57 @@ class ChunkLoadQueueTest {
         queue.shutdown();
         assertFalse(queue.isEnabled());
         assertEquals(0, queue.getQueueSize());
+    }
+
+    @Test
+    void testBlockingLoadsAreSpacedInRealTime() throws InterruptedException {
+        when(chunkLoadStrategy.loadChunk(any(), anyInt(), anyInt()))
+                .thenReturn(CompletableFuture.completedFuture(mockChunk));
+        AtomicReference<Runnable> processTask = new AtomicReference<>();
+        doAnswer(inv -> {
+            processTask.set(inv.getArgument(0));
+            return mock(com.skyblockexp.ezrtp.platform.PlatformTask.class);
+        }).when(platformScheduler).scheduleRepeating(any(Runnable.class), anyLong(), anyLong());
+        doAnswer(inv -> {
+            ((Runnable) inv.getArgument(3)).run();
+            return null;
+        }).when(platformScheduler).executeRegion(any(), anyInt(), anyInt(), any(Runnable.class));
+        queue.configure(4L, 1);
+        queue.requestChunkLoad(mockWorld, 0, 0);
+        CompletableFuture<Chunk> second = queue.requestChunkLoad(mockWorld, 1, 1);
+
+        // Catch-up ticks: the task runs twice with no real time in between
+        processTask.get().run();
+        processTask.get().run();
+
+        verify(chunkLoadStrategy, times(1)).loadChunk(any(), anyInt(), anyInt());
+        assertFalse(second.isDone());
+
+        // A run one interval later must not be skipped
+        queue.configure(1L, 1);
+        CompletableFuture<Chunk> third = queue.requestChunkLoad(mockWorld, 2, 2);
+        Thread.sleep(200L);
+        processTask.get().run();
+        assertTrue(second.isDone());
+        Thread.sleep(50L);
+        processTask.get().run();
+        assertTrue(third.isDone());
+    }
+
+    @Test
+    void testExistingOnlyLoadNeverUsesTheGeneratingLoader() {
+        AtomicReference<Runnable> captured = new AtomicReference<>();
+        doAnswer(inv -> {
+            captured.set(inv.getArgument(3));
+            return null;
+        }).when(platformScheduler).executeRegion(any(), anyInt(), anyInt(), any(Runnable.class));
+        queue.setEnabled(false);
+        CompletableFuture<Chunk> future = queue.requestExistingChunkLoad(mockWorld, 0, 0);
+        captured.get().run();
+
+        assertNull(future.join());
+        verify(mockWorld).loadChunk(0, 0, false);
+        verify(chunkLoadStrategy, never()).loadChunk(any(), anyInt(), anyInt());
     }
 
     // ── async-passthrough ─────────────────────────────────────────────────────

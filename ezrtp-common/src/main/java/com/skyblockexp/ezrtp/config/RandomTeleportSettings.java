@@ -426,11 +426,7 @@ public final class RandomTeleportSettings {
                 budgetSection = biomesSection.getConfigurationSection("search");
             }
         }
-        boolean filtersActive = !biomeInclude.isEmpty() || !biomeExclude.isEmpty();
-        BiomeSearchSettings baseFallback = filtersActive
-            ? BiomeSearchSettings.filterAwareDefaults()
-            : BiomeSearchSettings.defaults();
-        BiomeSearchSettings searchSettings = BiomeSearchSettings.fromConfiguration(budgetSection, baseFallback);
+        BiomeSearchSettings searchSettings = BiomeSearchSettings.fromConfiguration(budgetSection, BiomeSearchSettings.defaults());
 
         SafetySettings safetySettings = SafetySettings.fromConfiguration(section.getConfigurationSection("safety"), SafetySettings.defaults());
 
@@ -602,11 +598,9 @@ public final class RandomTeleportSettings {
                 budgetSection = biomesSection.getConfigurationSection("search");
             }
         }
-        boolean filtersActive = !biomeInclude.isEmpty() || !biomeExclude.isEmpty();
-        BiomeSearchSettings inheritedFallback = fallback != null ? fallback.getBiomeSearchSettings() : null;
-        BiomeSearchSettings baseFallback = budgetSection != null
-            ? (inheritedFallback != null ? inheritedFallback : (filtersActive ? BiomeSearchSettings.filterAwareDefaults() : BiomeSearchSettings.defaults()))
-            : (inheritedFallback != null ? inheritedFallback : (filtersActive ? BiomeSearchSettings.filterAwareDefaults() : BiomeSearchSettings.defaults()));
+        BiomeSearchSettings baseFallback = fallback != null && fallback.getBiomeSearchSettings() != null
+            ? fallback.getBiomeSearchSettings()
+            : BiomeSearchSettings.defaults();
         BiomeSearchSettings searchSettings = BiomeSearchSettings.fromConfiguration(budgetSection, baseFallback);
 
         SafetySettings safetySettings = SafetySettings.fromConfiguration(section.getConfigurationSection("safety"),

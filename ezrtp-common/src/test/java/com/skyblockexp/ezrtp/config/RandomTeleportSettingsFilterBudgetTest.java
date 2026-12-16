@@ -15,46 +15,19 @@ class RandomTeleportSettingsFilterBudgetTest {
     private static final Logger LOG = Logger.getLogger("RandomTeleportSettingsFilterBudgetTest");
 
     // -----------------------------------------------------------------------
-    // Conditional filter-aware defaults
+    // Default limits
     // -----------------------------------------------------------------------
 
     @Test
-    void withBiomeIncludeAndNoBudget_autoApplies100msAnd10Chunks() {
-        YamlConfiguration cfg = new YamlConfiguration();
-        cfg.set("biomes.include", Arrays.asList("PLAINS"));
+    void everySearchGetsDefaultLimits() {
+        YamlConfiguration filtered = new YamlConfiguration();
+        filtered.set("biomes.exclude", Arrays.asList("OCEAN"));
 
-        RandomTeleportSettings s = RandomTeleportSettings.fromConfiguration(cfg, LOG);
-
-        BiomeSearchSettings budget = s.getBiomeSearchSettings();
-        assertEquals(100, budget.getMaxWallClockMillis(),
-            "100ms wall-clock should be auto-applied when include filter is active");
-        assertEquals(10, budget.getMaxChunkLoads(),
-            "10 chunk-load cap should be auto-applied when include filter is active");
-    }
-
-    @Test
-    void withBiomeExcludeAndNoBudget_autoApplies100msAnd10Chunks() {
-        YamlConfiguration cfg = new YamlConfiguration();
-        cfg.set("biomes.exclude", Arrays.asList("OCEAN"));
-
-        RandomTeleportSettings s = RandomTeleportSettings.fromConfiguration(cfg, LOG);
-
-        BiomeSearchSettings budget = s.getBiomeSearchSettings();
-        assertEquals(100, budget.getMaxWallClockMillis());
-        assertEquals(10, budget.getMaxChunkLoads());
-    }
-
-    @Test
-    void emptyFilters_keepsUnlimitedDefaults() {
-        YamlConfiguration cfg = new YamlConfiguration();
-
-        RandomTeleportSettings s = RandomTeleportSettings.fromConfiguration(cfg, LOG);
-
-        BiomeSearchSettings budget = s.getBiomeSearchSettings();
-        assertEquals(0, budget.getMaxWallClockMillis(),
-            "No biome filters should keep unlimited wall-clock (0)");
-        assertEquals(0, budget.getMaxChunkLoads(),
-            "No biome filters should keep unlimited chunk-load cap (0)");
+        for (YamlConfiguration cfg : Arrays.asList(new YamlConfiguration(), filtered)) {
+            BiomeSearchSettings budget = RandomTeleportSettings.fromConfiguration(cfg, LOG).getBiomeSearchSettings();
+            assertEquals(60_000, budget.getMaxWallClockMillis());
+            assertEquals(32, budget.getMaxChunkLoads());
+        }
     }
 
     @Test
