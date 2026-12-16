@@ -13,9 +13,21 @@ Java 17+, packaged for Bukkit/Paper/Spigot/Purpur/Folia.
 
 ---
 
+## New in 3.6.0
+
+- **Keep players off water:** `safety.water.reject-surface: true`.
+- **No terrain generation during RTP:** `chunk-loading.only-generated-chunks: true`, for pregenerated worlds.
+- **Search limits:** every search stops after 60 seconds or 32 chunk loads.
+- **Fixes:** less lag on Spigot after spikes, and no more freezes on Paper without the Paper module.
+
+**Updating?** `0` for the search limits in `rtp.yml` now means the default, not unlimited. Use `-1` for unlimited.
+
+---
+
 ## Feature Summary
 
 - Safe random teleport with configurable unsafe-block filtering and recovery behavior.
+- Optional water-free landings and pregenerated-chunks-only searching.
 - Biome include/exclude filtering, pre-cache, and rare-biome optimization (weighted search + hotspot tracking).
 - Search pattern control: `random`, `circle`, `square`, `triangle`, `diamond`.
 - Queue controls and cooldown/usage limits per world and per group.
@@ -140,6 +152,11 @@ worldguard:
 search-pattern: random
 max-attempts: 16
 countdown-seconds: 5
+safety:
+  water:
+    reject-surface: false
+chunk-loading:
+  only-generated-chunks: false
 heatmap:
   enabled: false
 biomes:
@@ -177,9 +194,10 @@ rtp-limits:
 
 - Java 17 or newer.
 - Bukkit, Paper, Purpur, Spigot, or Folia 1.7+.
+- Paper: install both `EzRTP-<version>.jar` and `ezrtp-paper-<version>.jar`.
 - Optional: Vault/EzEconomy for pricing.
 - Optional: WorldGuard/GriefPrevention for claim-aware behavior.
-- Optional: Chunky for pre-generation workflows.
+- Optional: Chunky for pre-generation workflows (recommended on Spigot).
 
 ## Support
 

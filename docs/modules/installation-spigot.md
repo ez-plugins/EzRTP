@@ -19,6 +19,19 @@ For Spigot servers, install the base EzRTP jar. Spigot runs through the Bukkit-c
 3. Start once to generate `plugins/EzRTP/` defaults.
 4. Stop, adjust configuration files, then start again.
 
+## Recommended for performance
+
+Spigot loads and generates chunks on the main thread, so new terrain causes
+freezes. Pregenerate your RTP area (for example with
+[Chunky](../integrations/chunky)), then set this in `rtp.yml`:
+
+```yaml
+chunk-loading:
+  only-generated-chunks: true
+```
+
+Do not enable it on a world that is not pregenerated: most searches will fail.
+
 ## Module notes
 
 - Maven module in the multi-module build: `ezrtp-spigot`

@@ -62,10 +62,14 @@ This file documents `config.yml` and `force-rtp.yml`.
 
 ### Chunk loading
 
-- `chunk-loading.enabled`
-- `chunk-loading.interval-ticks`
-- `chunk-loading.max-chunks-per-tick`
+- `chunk-loading.use-paper-async-api` (`auto-detect|always|never`)
 - `chunk-loading.only-generated-chunks`
+- `chunk-loading.legacy-throttle.enabled`
+- `chunk-loading.legacy-throttle.interval-ticks`
+- `chunk-loading.legacy-throttle.max-chunks-per-tick`
+
+The older flat keys `chunk-loading.enabled`, `interval-ticks` and
+`max-chunks-per-tick` are still read.
 
 ### Chunky integration
 
@@ -107,16 +111,19 @@ This file documents `config.yml` and `force-rtp.yml`.
 - `max-chunks-per-tick`
 - `auto-enable-for-filters`
 
-#### `biomes.search`
+#### `biomes.biome-filtering.performance-budget`
 
-- `max-wait-seconds`
-- `max-wait-seconds-rare`
+These limits apply to every search, with or without biome filters. The older
+`biomes.search` section is still read when this section is absent.
+
+- `max-total-time-ms`
+- `max-total-time-ms-rare`
 - `max-biome-rejections`
 - `max-biome-rejections-rare`
 - `max-chunk-loads`
 - `max-chunk-loads-rare`
 - `min-biome-attempts`
-- `failover-mode` (`CACHE|GENERIC|ABORT`)
+- `fallback-on-timeout` (`cached-location|generic|abort`)
 
 For the wait and chunk-load limits, `0` selects the safe default and `-1` removes
 the limit.

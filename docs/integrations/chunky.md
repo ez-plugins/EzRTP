@@ -48,6 +48,18 @@ Why here: pregeneration directly influences RTP location availability/performanc
 - Use `/rtp pregenerate [world] [radius]` for controlled pre-generation runs.
 - Monitor TPS/memory and tune `memory-safety` thresholds.
 
+## Search only pregenerated terrain
+
+Once the RTP area is pregenerated, stop RTP from generating terrain at all:
+
+```yml
+chunk-loading:
+  only-generated-chunks: true
+```
+
+Pregenerate at least `radius.max` around your RTP center. If only part of the
+area exists, players land only in that part.
+
 ## Recommended baseline
 
 - Start with `enabled: true`, `auto-pregenerate: false`.

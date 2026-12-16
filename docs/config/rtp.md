@@ -239,7 +239,7 @@ the limit.
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
-| `biome-filtering.performance-budget.max-total-time-ms` | `0` (60000) | Maximum wall-clock search time for normal searches (ms). |
+| `biomes.biome-filtering.performance-budget.max-total-time-ms` | `0` (60000) | Maximum wall-clock search time for normal searches (ms). |
 | `max-total-time-ms-rare` | `8000` | Maximum search time for rare biomes. |
 | `max-chunk-loads` | `0` (32) | Maximum chunks a normal search may load. |
 | `max-chunk-loads-rare` | `16` | Maximum chunks a rare-biome search may load. |
