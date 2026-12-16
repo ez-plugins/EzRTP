@@ -18,6 +18,11 @@ public final class PaperChunkLoadStrategy implements ChunkLoadStrategy {
         return INVOKER.load(world, chunkX, chunkZ);
     }
 
+    @Override
+    public boolean isAsynchronous() {
+        return !(INVOKER instanceof SyncFallbackChunkLoadInvoker);
+    }
+
     private static ChunkLoadInvoker resolveInvoker() {
         try {
             Method method = World.class.getMethod("getChunkAtAsync", int.class, int.class, boolean.class, boolean.class);

@@ -28,6 +28,14 @@ public final class LocationValidator {
         this.protectionRegistry = protectionRegistry;
     }
 
+    private static boolean isRejectedWaterSurface(
+            Material typeBelow, RandomTeleportSettings currentSettings) {
+        SafetySettings safety = currentSettings.getSafetySettings();
+        return safety != null
+                && safety.isRejectWaterSurface()
+                && (typeBelow == Material.WATER || typeBelow == Material.BUBBLE_COLUMN);
+    }
+
     /**
      * Checks if a location is safe for teleportation.
      *
@@ -106,6 +114,11 @@ public final class LocationValidator {
                         "Water above destination in Overworld: " + aboveType);
                 return Optional.of(UnsafeLocationCause.LIQUID_SURFACE);
             }
+        }
+
+        if (isRejectedWaterSurface(typeBelow, currentSettings)) {
+            debugReject(currentSettings, location, "Water surface landing disabled: " + typeBelow);
+            return Optional.of(UnsafeLocationCause.LIQUID_SURFACE);
         }
 
         boolean waterSurface = typeBelow == Material.WATER && !destination.isLiquid();

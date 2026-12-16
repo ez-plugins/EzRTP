@@ -153,11 +153,20 @@ safety:
   water:
     place-block-on-surface: true
     material: ICE
+    reject-surface: false
 ```
 
 When `place-block-on-surface: true`, players who land on water get a temporary
 block placed under them so they don't drown. `material` sets what block is placed
 (default `ICE`).
+
+Set `reject-surface: true` to never teleport players onto water. Those spots are
+then rejected, so no block is placed. The default is `false`. On ocean-heavy
+worlds each search loads more chunks, so pregenerate the RTP area (for example
+with Chunky), especially on Spigot and Bukkit, where chunks load on the main
+thread. A higher `max-attempts` means fewer failed searches but more chunk
+loads. Listing `WATER` under
+`unsafe-blocks` does not have this effect on its own.
 
 ---
 
@@ -168,6 +177,7 @@ the async API is used automatically for the best performance.
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
+| `chunk-loading.only-generated-chunks` | `false` | Search only chunks that already exist, so RTP never generates terrain. Pregenerate the RTP radius first, otherwise searches fail often. |
 | `chunk-loading.use-paper-async-api` | `auto-detect` | `auto-detect` uses Paper's async chunk API when available. `always` forces it. `never` falls back to the legacy throttle on all platforms. |
 | `legacy-throttle.enabled` | `true` | Enables the tick-based throttle used on Spigot/Bukkit or older Paper. |
 | `legacy-throttle.interval-ticks` | `10` | Ticks between chunk load batches. |
@@ -222,13 +232,18 @@ biomes:
 
 ### Search budget (performance caps)
 
-These caps prevent a single biome search from blocking the server too long.
+These caps apply to every search, with or without biome filters.
+
+For the time and chunk-load limits, `0` selects the safe default and `-1` removes
+the limit.
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
-| `biome-filtering.performance-budget.max-total-time-ms` | `0` | Maximum wall-clock search time for normal searches (ms). `0` = auto (100 ms when filters active). |
+| `biome-filtering.performance-budget.max-total-time-ms` | `0` (60000) | Maximum wall-clock search time for normal searches (ms). |
 | `max-total-time-ms-rare` | `8000` | Maximum search time for rare biomes. |
-| `max-biome-rejections` | `0` | Maximum number of biome mismatches before giving up. `0` = auto. |
+| `max-chunk-loads` | `0` (32) | Maximum chunks a normal search may load. |
+| `max-chunk-loads-rare` | `16` | Maximum chunks a rare-biome search may load. |
+| `max-biome-rejections` | `0` | Maximum number of biome mismatches before giving up. `0` = unlimited. |
 | `fallback-on-timeout` | `cached-location` | What to do when the budget is exhausted: `cached-location`, `generic`, or `abort`. |
 
 ---

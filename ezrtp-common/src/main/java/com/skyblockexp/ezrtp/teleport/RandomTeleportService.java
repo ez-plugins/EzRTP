@@ -53,6 +53,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
     private final RtpStatistics statistics = new RtpStatistics();
     private final BiomeLocationCache biomeCache;
     private final RareBiomeRegistry rareBiomeRegistry;
+    private final boolean asyncChunkLoading;
     private final ChunkLoadQueue chunkLoadQueue;
     private final LocationValidator locationValidator;
     private final LocationFinder locationFinder;
@@ -99,6 +100,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
         if (hotspotStorage != null) {
             platformRuntime.scheduler().executeAsync(() -> rareBiomeRegistry.loadFromStorage(hotspotStorage));
         }
+        this.asyncChunkLoading = chunkLoadStrategy != null && chunkLoadStrategy.isAsynchronous();
         this.chunkLoadQueue = new ChunkLoadQueue(plugin, chunkLoadStrategy, platformRuntime.scheduler());
         this.chunkLoadQueue.setStatistics(statistics);
         this.locationValidator = new LocationValidator(plugin, protectionRegistry);
@@ -367,12 +369,16 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
         }
 
         ChunkLoadingSettings.PaperAsyncApiMode mode = chunkSettings.getUsePaperAsyncApi();
-        boolean usePaperAsync = switch (mode) {
-            case ALWAYS -> true;
-            case NEVER -> false;
-            case AUTO_DETECT -> PlatformRuntimeCapabilitiesDetector.isPaper121PlusAsync(
-                    plugin.getClass().getClassLoader());
-        };
+        boolean paperServer = mode == ChunkLoadingSettings.PaperAsyncApiMode.AUTO_DETECT
+                && PlatformRuntimeCapabilitiesDetector.isPaper121PlusAsync(plugin.getClass().getClassLoader());
+        // Skipping the throttle with a blocking loader freezes the main thread, so auto-detect
+        // needs both a Paper server and an asynchronous strategy.
+        boolean usePaperAsync = mode == ChunkLoadingSettings.PaperAsyncApiMode.ALWAYS
+                || (paperServer && asyncChunkLoading);
+        if (paperServer && !asyncChunkLoading) {
+            plugin.getLogger().warning("Paper detected without the ezrtp-paper module: chunks load on the"
+                    + " main thread, so loads stay throttled. Install ezrtp-paper for async loading.");
+        }
 
         if (usePaperAsync) {
             // Paper 1.21+: async chunk loading bypasses the tick throttle.

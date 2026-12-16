@@ -23,6 +23,9 @@ import org.bukkit.World;
 import com.skyblockexp.ezrtp.platform.PlatformRuntime;
 import com.skyblockexp.ezrtp.platform.PlatformScheduler;
 import com.skyblockexp.ezrtp.platform.PlatformWorldAccess;
+import org.bukkit.block.Biome;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.bukkit.block.Block;
 import com.skyblockexp.ezrtp.util.BlockCompat;
 import org.bukkit.block.BlockFace;
@@ -36,6 +39,9 @@ import java.util.concurrent.Executor;
  * Handles the asynchronous finding of safe teleport locations.
  */
 public final class LocationFinder {
+
+    /** Coordinates tried per attempt to find an existing chunk, when only those are searched. */
+    private static final int GENERATED_CHUNK_PICKS = 8;
 
     private static final int NETHER_ROOF_Y = 127;
     private static final int DEFAULT_SURFACE_SCAN_DEPTH = 20;
@@ -451,8 +457,77 @@ public final class LocationFinder {
             statistics.recordUniformSearchUse();
         }
 
-        int x = coordinates[0];
-        int z = coordinates[1];
+        CompletableFuture<Location> future = new CompletableFuture<>();
+        if (onlyGeneratedChunks(currentSettings)) {
+            int fromX = centerX;
+            int fromZ = centerZ;
+            int toRadius = max;
+            Supplier<int[]> nextPick = () -> strategy.generateCandidateCoordinates(
+                    world, fromX, fromZ, min, toRadius, currentSettings.getBiomeInclude(), rareBiomeRegistry);
+            loadIfGenerated(world, coordinates, nextPick, GENERATED_CHUNK_PICKS, currentSettings, context, future);
+        } else {
+            loadCandidate(world, coordinates[0], coordinates[1], currentSettings, context, future, null);
+        }
+        return future;
+    }
+
+    /**
+     * Loads the first picked chunk that already exists. Each check runs in its own scheduled task,
+     * so a mostly ungenerated search area cannot stall a single tick.
+     */
+    private void loadIfGenerated(World world,
+                                 int[] coordinates,
+                                 Supplier<int[]> nextPick,
+                                 int picksLeft,
+                                 RandomTeleportSettings currentSettings,
+                                 SearchContext context,
+                                 CompletableFuture<Location> future) {
+        int chunkX = coordinates[0] >> 4;
+        int chunkZ = coordinates[1] >> 4;
+        Runnable tryNext = () -> {
+            if (picksLeft > 1) {
+                loadIfGenerated(world, nextPick.get(), nextPick, picksLeft - 1, currentSettings, context, future);
+            } else {
+                future.complete(null);
+            }
+        };
+        scheduler.executeRegion(world, chunkX, chunkZ, () -> {
+            try {
+                if (context.hasLimitBeenHit()) {
+                    future.complete(null);
+                } else if (isGenerated(world, chunkX, chunkZ)) {
+                    loadCandidate(world, coordinates[0], coordinates[1], currentSettings, context, future, tryNext);
+                } else {
+                    tryNext.run();
+                }
+            } catch (Exception ex) {
+                future.completeExceptionally(ex);
+            }
+        });
+    }
+
+    private CompletableFuture<org.bukkit.Chunk> requestChunk(World world, int chunkX, int chunkZ, boolean existingOnly) {
+        return existingOnly
+                ? chunkLoadQueue.requestExistingChunkLoad(world, chunkX, chunkZ)
+                : chunkLoadQueue.requestChunkLoad(world, chunkX, chunkZ);
+    }
+
+    private static boolean onlyGeneratedChunks(RandomTeleportSettings settings) {
+        return settings.getChunkLoadingSettings() != null
+                && settings.getChunkLoadingSettings().isOnlyGeneratedChunks();
+    }
+
+    private static boolean isGenerated(World world, int chunkX, int chunkZ) {
+        return world.isChunkLoaded(chunkX, chunkZ) || world.isChunkGenerated(chunkX, chunkZ);
+    }
+
+    private void loadCandidate(World world,
+                               int x,
+                               int z,
+                               RandomTeleportSettings currentSettings,
+                               SearchContext context,
+                               CompletableFuture<Location> future,
+                               Runnable onMissing) {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         boolean wasChunkLoaded = world.isChunkLoaded(chunkX, chunkZ);
@@ -466,25 +541,28 @@ public final class LocationFinder {
             if (highestY > minY) {
                 Location snapValidated = snapshotValidate(world, x, z, highestY, minY);
                 if (snapValidated != null) {
-                    CompletableFuture<Location> immediate = new CompletableFuture<>();
-                    immediate.complete(snapValidated);
-                    return immediate;
+                    future.complete(snapValidated);
+                    return;
                 }
             }
         }
 
-        CompletableFuture<Location> future = new CompletableFuture<>();
-
         if (!wasChunkLoaded) {
             if (!context.tryIncrementChunkLoad()) {
-                return CompletableFuture.completedFuture(null);
+                future.complete(null);
+                return;
             }
-            if (chunkLoadQueue != null && chunkLoadQueue.isEnabled()) {
+            boolean existingOnly = onlyGeneratedChunks(currentSettings);
+            if (chunkLoadQueue != null && (chunkLoadQueue.isEnabled() || existingOnly)) {
                 Measurements.incChunkLoadRequest();
                 statistics.recordChunkLoadQueueUse();
-                chunkLoadQueue.requestChunkLoad(world, chunkX, chunkZ).thenAccept(chunk ->
-                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future))
-                ).exceptionally(ex -> {
+                requestChunk(world, chunkX, chunkZ, existingOnly).thenAccept(chunk -> {
+                    if (chunk == null && existingOnly && onMissing != null) {
+                        onMissing.run();
+                        return;
+                    }
+                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future));
+                }).exceptionally(ex -> {
                     future.completeExceptionally(ex);
                     return null;
                 });
@@ -498,8 +576,6 @@ public final class LocationFinder {
         } else {
             scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, true, currentSettings, future));
         }
-
-        return future;
     }
 
     private void handleCandidateResolution(World world,
@@ -658,9 +734,16 @@ public final class LocationFinder {
         if (biomeCache == null || !biomeCache.isEnabled() || world == null) {
             return null;
         }
+        SafetySettings safety = settings != null ? settings.getSafetySettings() : null;
+        boolean skipWaterSurface = safety != null && safety.isRejectWaterSurface();
+        Predicate<Biome> allowedBiome = biome -> true;
+        if (LocationValidator.hasBiomeFilters(settings)) {
+            allowedBiome = biome -> !settings.getBiomeExclude().contains(biome)
+                    && (settings.getBiomeInclude().isEmpty() || settings.getBiomeInclude().contains(biome));
+        }
         int attempts = 8;
         for (int i = 0; i < attempts; i++) {
-            Location cachedLocation = biomeCache.getRandomCachedLocation(world);
+            Location cachedLocation = biomeCache.getRandomCachedLocation(world, allowedBiome, skipWaterSurface);
             if (cachedLocation == null) {
                 return null;
             }
@@ -684,12 +767,19 @@ public final class LocationFinder {
 
         CompletableFuture<Location> future = new CompletableFuture<>();
 
-        if (!wasChunkLoaded) {
-            if (chunkLoadQueue != null && chunkLoadQueue.isEnabled()) {
+        if (!wasChunkLoaded && onlyGeneratedChunks(currentSettings) && !world.isChunkGenerated(chunkX, chunkZ)) {
+            future.complete(null);
+        } else if (!wasChunkLoaded) {
+            boolean existingOnly = onlyGeneratedChunks(currentSettings);
+            if (chunkLoadQueue != null && (chunkLoadQueue.isEnabled() || existingOnly)) {
                 statistics.recordChunkLoadQueueUse();
-                chunkLoadQueue.requestChunkLoad(world, chunkX, chunkZ).thenAccept(chunk ->
-                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future))
-                ).exceptionally(ex -> {
+                requestChunk(world, chunkX, chunkZ, existingOnly).thenAccept(chunk -> {
+                    if (chunk == null && existingOnly) {
+                        future.complete(null);
+                        return;
+                    }
+                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future));
+                }).exceptionally(ex -> {
                     future.completeExceptionally(ex);
                     return null;
                 });

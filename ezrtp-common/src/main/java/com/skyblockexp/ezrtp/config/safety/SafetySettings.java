@@ -20,6 +20,7 @@ public final class SafetySettings {
     private final int maxSurfaceScanDepthNether;
     private final boolean rejectLavaAboveInNether;
     private final boolean rejectWaterAboveInOverworld;
+    private final boolean rejectWaterSurface;
 
     public SafetySettings(boolean placeDirtOnWater,
                           boolean rescueEnabled,
@@ -46,6 +47,18 @@ public final class SafetySettings {
                           Material placeBlockMaterial,
                           boolean rejectLavaAboveInNether,
                           boolean rejectWaterAboveInOverworld) {
+        this(placeDirtOnWater, rescueEnabled, maxVerticalRescue, maxSurfaceScanDepth, maxSurfaceScanDepthNether, placeBlockMaterial, rejectLavaAboveInNether, rejectWaterAboveInOverworld, false);
+    }
+
+    public SafetySettings(boolean placeDirtOnWater,
+                          boolean rescueEnabled,
+                          int maxVerticalRescue,
+                          int maxSurfaceScanDepth,
+                          int maxSurfaceScanDepthNether,
+                          Material placeBlockMaterial,
+                          boolean rejectLavaAboveInNether,
+                          boolean rejectWaterAboveInOverworld,
+                          boolean rejectWaterSurface) {
         this.placeDirtOnWater = placeDirtOnWater;
         this.rescueEnabled = rescueEnabled;
         this.maxVerticalRescue = Math.max(1, maxVerticalRescue);
@@ -59,6 +72,7 @@ public final class SafetySettings {
         }
         this.rejectLavaAboveInNether = rejectLavaAboveInNether;
         this.rejectWaterAboveInOverworld = rejectWaterAboveInOverworld;
+        this.rejectWaterSurface = rejectWaterSurface;
     }
 
     public boolean isPlaceDirtOnWater() {
@@ -91,6 +105,11 @@ public final class SafetySettings {
 
     public boolean isRejectWaterAboveInOverworld() {
         return rejectWaterAboveInOverworld;
+    }
+
+    /** Whether destinations standing on top of water are refused. */
+    public boolean isRejectWaterSurface() {
+        return rejectWaterSurface;
     }
 
     public static SafetySettings defaults() {
@@ -126,6 +145,10 @@ public final class SafetySettings {
             material = defaults.getPlaceBlockMaterial();
         }
 
+        boolean rejectSurface = water != null
+                ? water.getBoolean("reject-surface", defaults.isRejectWaterSurface())
+                : defaults.isRejectWaterSurface();
+
         ConfigurationSection recovery = section.getConfigurationSection("recovery");
         boolean rescue = recovery != null
                 ? recovery.getBoolean("enabled", defaults.isRescueEnabled())
@@ -143,6 +166,6 @@ public final class SafetySettings {
         boolean rejectLava = section.getBoolean("reject-liquid-above-nether", defaults.isRejectLavaAboveInNether());
         boolean rejectWater = section.getBoolean("reject-liquid-above-overworld", defaults.isRejectWaterAboveInOverworld());
 
-        return new SafetySettings(placeDirt, rescue, maxVertical, maxSurfaceScanDepth, maxSurfaceScanDepthNether, material, rejectLava, rejectWater);
+        return new SafetySettings(placeDirt, rescue, maxVertical, maxSurfaceScanDepth, maxSurfaceScanDepthNether, material, rejectLava, rejectWater, rejectSurface);
     }
 }

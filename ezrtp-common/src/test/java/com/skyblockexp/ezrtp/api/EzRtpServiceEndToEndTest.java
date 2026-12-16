@@ -75,6 +75,9 @@ class EzRtpServiceEndToEndTest {
         assertNotNull(service.getBiomeCache());
         assertNotNull(service.getRareBiomeRegistry());
 
+        // A blocking chunk loader must never skip the throttle, whatever the server platform
+        org.junit.jupiter.api.Assertions.assertFalse(service.getChunkLoadQueue().isAsyncPassthrough());
+
         // generateSafeLocationForChunk should handle null inputs safely
         var future = service.generateSafeLocationForChunk(null, 0, 0, null);
         assertNotNull(future);

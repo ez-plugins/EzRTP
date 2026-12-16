@@ -55,6 +55,7 @@ This file documents `config.yml` and `force-rtp.yml`.
 
 - `unsafe-blocks`
 - `safety.water.place-block-on-surface`
+- `safety.water.reject-surface`
 - `safety.water.material`
 - `safety.recovery.enabled`
 - `safety.recovery.max-vertical-adjust`
@@ -64,6 +65,7 @@ This file documents `config.yml` and `force-rtp.yml`.
 - `chunk-loading.enabled`
 - `chunk-loading.interval-ticks`
 - `chunk-loading.max-chunks-per-tick`
+- `chunk-loading.only-generated-chunks`
 
 ### Chunky integration
 
@@ -115,6 +117,9 @@ This file documents `config.yml` and `force-rtp.yml`.
 - `max-chunk-loads-rare`
 - `min-biome-attempts`
 - `failover-mode` (`CACHE|GENERIC|ABORT`)
+
+For the wait and chunk-load limits, `0` selects the safe default and `-1` removes
+the limit.
 
 ### Protection
 

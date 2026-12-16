@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 
 class RandomTeleportSafetySettingsTest {
@@ -42,5 +44,16 @@ class RandomTeleportSafetySettingsTest {
 
         assertEquals(72, settings.getSafetySettings().getMaxSurfaceScanDepthNether(),
             "Configured safety.recovery.max-surface-scan-depth-nether should be parsed from rtp.yml");
+    }
+
+    @Test
+    void waterSurfaceRejectionIsOptIn() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        assertFalse(RandomTeleportSettings.fromConfiguration(configuration, LOGGER)
+            .getSafetySettings().isRejectWaterSurface());
+
+        configuration.set("safety.water.reject-surface", true);
+        assertTrue(RandomTeleportSettings.fromConfiguration(configuration, LOGGER)
+            .getSafetySettings().isRejectWaterSurface());
     }
 }

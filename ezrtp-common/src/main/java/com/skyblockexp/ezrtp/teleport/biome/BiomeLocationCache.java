@@ -8,11 +8,15 @@ import com.skyblockexp.ezrtp.platform.PlatformTask;
 import com.skyblockexp.ezrtp.util.compat.BiomeCompat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.Block;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -200,7 +204,7 @@ public final class BiomeLocationCache {
             evictionCount.incrementAndGet();
         }
 
-        locations.addLast(new CachedLocation(location.clone(), System.currentTimeMillis()));
+        locations.addLast(new CachedLocation(location.clone(), System.currentTimeMillis(), isOnWater(location)));
 
         // Log cache addition with memory info (only at fine level to avoid spam)
         Runtime runtime = Runtime.getRuntime();
@@ -211,6 +215,12 @@ public final class BiomeLocationCache {
         ));
     }
     
+    private static boolean isOnWater(Location location) {
+        Block below = location.getBlock().getRelative(BlockFace.DOWN);
+        return below != null
+                && (below.getType() == Material.WATER || below.getType() == Material.BUBBLE_COLUMN);
+    }
+
     /**
      * Retrieves a random cached location from any biome in the specified world.
      * Returns null if no cached locations are available.
@@ -220,6 +230,16 @@ public final class BiomeLocationCache {
      * entry without materialising all locations into a temporary list.
      */
     public Location getRandomCachedLocation(World world) {
+        return getRandomCachedLocation(world, biome -> true, false);
+    }
+
+    /**
+     * Variant of {@link #getRandomCachedLocation(World)} that only returns entries from allowed
+     * biomes and can pass over entries standing on water. Both were recorded when the entry was
+     * cached, so no block is read here.
+     */
+    public Location getRandomCachedLocation(
+            World world, Predicate<Biome> allowedBiome, boolean skipWaterSurface) {
         if (!enabled || world == null) {
             return null;
         }
@@ -236,7 +256,7 @@ public final class BiomeLocationCache {
         long now = System.currentTimeMillis();
         for (Biome biome : biomes) {
             Deque<CachedLocation> locations = biomeCache.get(biome);
-            if (locations == null) {
+            if (locations == null || !allowedBiome.test(biome)) {
                 continue;
             }
             // Drain expired head entries, then try to consume the next live one.
@@ -244,9 +264,13 @@ public final class BiomeLocationCache {
             while ((head = locations.peekFirst()) != null && head.isExpired(now)) {
                 locations.pollFirst();
             }
-            if (head != null) {
-                locations.pollFirst();
-                return head.location();
+            for (Iterator<CachedLocation> it = locations.iterator(); it.hasNext(); ) {
+                CachedLocation cached = it.next();
+                if (cached.isExpired(now) || (skipWaterSurface && cached.onWater())) {
+                    continue;
+                }
+                it.remove();
+                return cached.location();
             }
         }
         return null;
@@ -581,9 +605,16 @@ public final class BiomeLocationCache {
         private final Location location;
         private final long timestamp;
         
-        CachedLocation(Location location, long timestamp) {
+        private final boolean onWater;
+
+        CachedLocation(Location location, long timestamp, boolean onWater) {
             this.location = location;
             this.timestamp = timestamp;
+            this.onWater = onWater;
+        }
+
+        boolean onWater() {
+            return onWater;
         }
         
         Location location() {
