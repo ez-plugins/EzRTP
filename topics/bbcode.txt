@@ -4,9 +4,19 @@
 
 [CENTER][URL='https://modrinth.com/plugin/ezplugins-ezrtp']Modrinth[/URL] • [URL='https://www.spigotmc.org/resources/1-19-1-21-%E2%AC%85%EF%B8%8F-ezrtp-%E2%9E%A1%EF%B8%8F-highly-configurable-rtp-plugin-for-minecraft-servers.129828/']SpigotMC[/URL] • [URL='https://hangar.papermc.io/EzPlugins/EzRTP']Hangar[/URL] • [URL='https://discord.gg/yWP95XfmBS']Discord[/URL][/CENTER]
 
+[SIZE=4][B]New in 3.6.0[/B][/SIZE]
+[LIST]
+[*][B]Keep players off water:[/B] [icode]safety.water.reject-surface: true[/icode]
+[*][B]No terrain generation during RTP:[/B] [icode]chunk-loading.only-generated-chunks: true[/icode], for pregenerated worlds
+[*][B]Search limits:[/B] every search stops after 60 seconds or 32 chunk loads
+[*][B]Fixes:[/B] less lag on Spigot after spikes, and no more freezes on Paper without the Paper module
+[/LIST]
+[B]Updating?[/B] [icode]0[/icode] for the search limits in [icode]rtp.yml[/icode] now means the default, not unlimited. Use [icode]-1[/icode] for unlimited.
+
 [SIZE=4][B]Feature Summary[/B][/SIZE]
 [LIST]
 [*]Safe RTP with configurable unsafe-block filtering and recovery behavior
+[*]Optional water-free landings and pregenerated-chunks-only searching
 [*]Biome include/exclude filtering, pre-cache, and rare-biome optimization
 [*]Search pattern control: [icode]random[/icode], [icode]circle[/icode], [icode]square[/icode], [icode]triangle[/icode], [icode]diamond[/icode]
 [*]Per-world/per-group cooldowns, daily/weekly limits, and optional costs
@@ -121,6 +131,11 @@ worldguard:
 search-pattern: random
 max-attempts: 16
 countdown-seconds: 5
+safety:
+  water:
+    reject-surface: false
+chunk-loading:
+  only-generated-chunks: false
 heatmap:
   enabled: false
 biomes:
@@ -159,9 +174,10 @@ rtp-limits:
 [LIST]
 [*]Java 17 or newer
 [*]Paper, Purpur, Spigot, or Folia 1.7+
+[*]Paper: install both [icode]EzRTP-<version>.jar[/icode] and [icode]ezrtp-paper-<version>.jar[/icode]
 [*]Optional: Vault/EzEconomy for pricing
 [*]Optional: WorldGuard/GriefPrevention for protection-aware behavior
-[*]Optional: Chunky for pre-generation workflows
+[*]Optional: Chunky for pre-generation workflows (recommended on Spigot)
 [/LIST]
 
 [SIZE=4][B]Support[/B][/SIZE]

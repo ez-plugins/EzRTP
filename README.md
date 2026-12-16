@@ -40,6 +40,8 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 ## Key Features
 
 - **Safe random teleportation** with configurable unsafe blocks and recovery behavior.
+- **Water-free landings** (optional): never teleport players onto a water surface.
+- **Lag control:** time and chunk-load limits on every search, plus an option to search only pregenerated chunks.
 - **Per-world and per-group limits** (cooldowns, daily and weekly usage limits).
 - **Optional GUI teleport menu** with configurable worlds and biome-targeted destinations.
 - **Queue system** to smooth heavy RTP usage on busy servers.

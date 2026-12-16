@@ -13,6 +13,9 @@ parent: Platform Modules
 
 Paper requires both the base EzRTP plugin and the Paper platform module.
 
+Without the module, chunks load on the main thread. EzRTP then keeps its chunk
+loading throttle and logs a warning at startup.
+
 ## Install flow
 
 1. Stop the server.
