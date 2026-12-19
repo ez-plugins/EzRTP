@@ -20,6 +20,23 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ---
 
+## [3.6.1] - 2026-12-19
+
+### Changed
+
+- Dev-only benchmark and checker tools moved from the main source set to the test sources of `ezrtp-common`, so they are no longer shipped in the plugin jar.
+- Chunky integration now catches only reflection and linkage failures instead of every `Throwable`.
+
+### Fixed
+
+- Unknown material names in `unsafe-blocks` now log a warning instead of being silently ignored.
+
+### Removed
+
+- Stray `ezrtp-common/cp.txt` classpath dump.
+
+---
+
 ## [3.6.0] - 2026-12-16
 
 **Before updating:** `0` for the search time and chunk-load limits in `rtp.yml` now means the safe default, not unlimited. Use `-1` for unlimited.

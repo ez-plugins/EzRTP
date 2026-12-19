@@ -374,7 +374,11 @@ public final class RandomTeleportSettings {
                 if (o instanceof String s) {
                     try {
                         unsafeBlocks.add(org.bukkit.Material.valueOf(s.toUpperCase(java.util.Locale.ROOT)));
-                    } catch (IllegalArgumentException ignored) {}
+                    } catch (IllegalArgumentException ex) {
+                        if (logger != null) {
+                            logger.warning("Ignoring unknown material '" + s + "' in unsafe-blocks.");
+                        }
+                    }
                 }
             }
         }
@@ -531,7 +535,11 @@ public final class RandomTeleportSettings {
                 if (o instanceof String s) {
                     try {
                         unsafeBlocks.add(org.bukkit.Material.valueOf(s.toUpperCase(java.util.Locale.ROOT)));
-                    } catch (IllegalArgumentException ignored) {}
+                    } catch (IllegalArgumentException ex) {
+                        if (logger != null) {
+                            logger.warning("Ignoring unknown material '" + s + "' in unsafe-blocks.");
+                        }
+                    }
                 }
             }
         } else if (fallback != null) {

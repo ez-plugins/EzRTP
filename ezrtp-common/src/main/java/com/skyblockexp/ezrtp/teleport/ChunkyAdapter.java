@@ -47,12 +47,16 @@ public final class ChunkyAdapter {
             try {
                 Method onComplete = chunkyApi.getClass().getMethod("onGenerationComplete", java.util.function.Consumer.class);
                 onComplete.invoke(chunkyApi, (Consumer<Object>) event -> plugin.getLogger().info("Chunky generation completed"));
-            } catch (Throwable ignored) {}
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Optional Chunky API method is absent in this version.
+            }
             try {
                 Method onProgress = chunkyApi.getClass().getMethod("onGenerationProgress", java.util.function.Consumer.class);
                 onProgress.invoke(chunkyApi, (Consumer<Object>) event -> {});
-            } catch (Throwable ignored) {}
-        } catch (Throwable t) {
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Optional Chunky API method is absent in this version.
+            }
+        } catch (RuntimeException t) {
             plugin.getLogger().warning("Failed to register Chunky listeners: " + t.getMessage());
         }
     }
