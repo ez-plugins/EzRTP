@@ -601,7 +601,9 @@ public final class LocationFinder {
                         Block topBlock = null;
                         try {
                             topBlock = world.getBlockAt(x, highestY, z);
-                        } catch (Throwable ignored) {}
+                        } catch (RuntimeException ignored) {
+                            // Debug-only lookup; leave topBlock null on failure.
+                        }
                         if (topBlock != null) {
                             sb.append("  topBlock=").append(topBlock.getType()).append("\n");
                         }

@@ -48,7 +48,9 @@ public final class ChunkyRuntimeProvider implements ChunkyProvider {
                     return true;
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            // Chunky API unavailable or incompatible; report failure to the caller.
+        }
         return false;
     }
 
@@ -59,11 +61,17 @@ public final class ChunkyRuntimeProvider implements ChunkyProvider {
             try {
                 var m = impl.getClass().getMethod("onGenerationComplete", java.util.function.Consumer.class);
                 m.invoke(impl, (java.util.function.Consumer<Object>) (event -> plugin.getLogger().info("Chunky generation completed")));
-            } catch (Throwable ignored) {}
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Optional Chunky API method is absent in this version.
+            }
             try {
                 var m2 = impl.getClass().getMethod("onGenerationProgress", java.util.function.Consumer.class);
                 m2.invoke(impl, (java.util.function.Consumer<Object>) (event -> {}));
-            } catch (Throwable ignored) {}
-        } catch (Throwable ignored) {}
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Optional Chunky API method is absent in this version.
+            }
+        } catch (RuntimeException ignored) {
+            // Listener registration is best-effort.
+        }
     }
 }

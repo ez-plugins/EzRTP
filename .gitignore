@@ -51,3 +51,7 @@ out/
 *.tmp
 *.swp
 *~
+
+# Generated tooling artifacts
+.github/java-upgrade/
+cp.txt
