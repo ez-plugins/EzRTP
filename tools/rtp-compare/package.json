@@ -1,0 +1,1 @@
+{ "name": "rtp-compare", "private": true, "dependencies": { "mineflayer": "^4.39.1" } }

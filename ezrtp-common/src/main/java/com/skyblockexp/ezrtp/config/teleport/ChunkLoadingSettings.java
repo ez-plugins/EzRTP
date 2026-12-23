@@ -73,9 +73,77 @@ public final class ChunkLoadingSettings {
         }
     }
 
+    /**
+     * Destinations searched ahead of time so a teleport does not have to wait for a search.
+     * Opt-in, because kept chunks use memory.
+     */
+    public record DestinationPoolSettings(boolean enabled,
+                                          int size,
+                                          long refillIntervalTicks,
+                                          int maxAgeSeconds,
+                                          boolean keepChunksLoaded,
+                                          int minFreeMemoryMb,
+                                          AutoSize autoSize) {
+
+        /** Pool size that grows with the number of online players, up to {@code max}. */
+        public record AutoSize(int min, int playersPerExtra, int max) {
+
+            public AutoSize {
+                min = Math.max(1, Math.min(64, min));
+                playersPerExtra = Math.max(1, playersPerExtra);
+                max = Math.max(min, Math.min(64, max));
+            }
+
+            static AutoSize fromSection(ConfigurationSection section, AutoSize fallback) {
+                AutoSize def = fallback != null ? fallback : new AutoSize(5, 2, 20);
+                if (section == null) return def;
+                return new AutoSize(
+                        section.getInt("min", def.min()),
+                        section.getInt("players-per-extra", def.playersPerExtra()),
+                        section.getInt("max", def.max()));
+            }
+        }
+
+        public DestinationPoolSettings {
+            size = Math.max(1, Math.min(64, size));
+            refillIntervalTicks = Math.max(1L, refillIntervalTicks);
+            maxAgeSeconds = Math.max(1, maxAgeSeconds);
+            minFreeMemoryMb = Math.max(0, minFreeMemoryMb);
+        }
+
+        public static DestinationPoolSettings disabled() {
+            return new DestinationPoolSettings(false, 5, 20L, 600, true, 512, null);
+        }
+
+        /** Number of destinations to keep ready per pool for this many online players. */
+        public int targetSize(int onlinePlayers) {
+            if (autoSize == null) return size;
+            return Math.min(autoSize.max(), autoSize.min() + onlinePlayers / autoSize.playersPerExtra());
+        }
+
+        static DestinationPoolSettings fromSection(ConfigurationSection section,
+                                                   DestinationPoolSettings fallback) {
+            DestinationPoolSettings def = fallback != null ? fallback : disabled();
+            if (section == null) return def;
+            // "size" is either a number or "auto". Without the key, the fallback's choice stands.
+            boolean auto = section.contains("size")
+                    ? "auto".equalsIgnoreCase(String.valueOf(section.get("size")).trim())
+                    : def.autoSize() != null;
+            return new DestinationPoolSettings(
+                    section.getBoolean("enabled", def.enabled()),
+                    section.getInt("size", def.size()),
+                    section.getLong("refill-interval-ticks", def.refillIntervalTicks()),
+                    section.getInt("max-age-seconds", def.maxAgeSeconds()),
+                    section.getBoolean("keep-chunks-loaded", def.keepChunksLoaded()),
+                    section.getInt("min-free-memory-mb", def.minFreeMemoryMb()),
+                    auto ? AutoSize.fromSection(section.getConfigurationSection("auto"), def.autoSize()) : null);
+        }
+    }
+
     private final PaperAsyncApiMode usePaperAsyncApi;
     private final LegacyThrottleSettings legacyThrottle;
     private final boolean onlyGeneratedChunks;
+    private final DestinationPoolSettings destinationPool;
 
     public ChunkLoadingSettings(PaperAsyncApiMode usePaperAsyncApi, LegacyThrottleSettings legacyThrottle) {
         this(usePaperAsyncApi, legacyThrottle, false);
@@ -83,6 +151,12 @@ public final class ChunkLoadingSettings {
 
     public ChunkLoadingSettings(PaperAsyncApiMode usePaperAsyncApi, LegacyThrottleSettings legacyThrottle,
                                 boolean onlyGeneratedChunks) {
+        this(usePaperAsyncApi, legacyThrottle, onlyGeneratedChunks, DestinationPoolSettings.disabled());
+    }
+
+    public ChunkLoadingSettings(PaperAsyncApiMode usePaperAsyncApi, LegacyThrottleSettings legacyThrottle,
+                                boolean onlyGeneratedChunks, DestinationPoolSettings destinationPool) {
+        this.destinationPool = destinationPool != null ? destinationPool : DestinationPoolSettings.disabled();
         this.onlyGeneratedChunks = onlyGeneratedChunks;
         this.usePaperAsyncApi = usePaperAsyncApi != null ? usePaperAsyncApi : PaperAsyncApiMode.AUTO_DETECT;
         this.legacyThrottle = legacyThrottle != null ? legacyThrottle : LegacyThrottleSettings.defaults();
@@ -101,6 +175,10 @@ public final class ChunkLoadingSettings {
     /** Whether searches skip chunks that have never been generated. */
     public boolean isOnlyGeneratedChunks() {
         return onlyGeneratedChunks;
+    }
+
+    public DestinationPoolSettings getDestinationPool() {
+        return destinationPool;
     }
 
     public PaperAsyncApiMode getUsePaperAsyncApi() {
@@ -142,6 +220,8 @@ public final class ChunkLoadingSettings {
         }
 
         boolean onlyGenerated = section.getBoolean("only-generated-chunks", def.isOnlyGeneratedChunks());
+        DestinationPoolSettings pool = DestinationPoolSettings.fromSection(
+                section.getConfigurationSection("destination-pool"), def.getDestinationPool());
 
         // New format: has use-paper-async-api or legacy-throttle sub-section.
         // Old (legacy) flat format: has enabled/interval-ticks/max-chunks-per-tick at the top level.
@@ -151,7 +231,7 @@ public final class ChunkLoadingSettings {
             PaperAsyncApiMode mode = PaperAsyncApiMode.fromString(modeStr, def.getUsePaperAsyncApi());
             ConfigurationSection legacySection = section.getConfigurationSection("legacy-throttle");
             LegacyThrottleSettings legacy = LegacyThrottleSettings.fromSection(legacySection, def.getLegacyThrottle());
-            return new ChunkLoadingSettings(mode, legacy, onlyGenerated);
+            return new ChunkLoadingSettings(mode, legacy, onlyGenerated, pool);
         }
 
         // Legacy flat format — silently migrate.
@@ -161,6 +241,7 @@ public final class ChunkLoadingSettings {
         return new ChunkLoadingSettings(
                 PaperAsyncApiMode.AUTO_DETECT,
                 new LegacyThrottleSettings(enabled, interval, maxChunks),
-                onlyGenerated);
+                onlyGenerated,
+                pool);
     }
 }

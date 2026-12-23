@@ -4,6 +4,15 @@
 
 [CENTER][URL='https://modrinth.com/plugin/ezplugins-ezrtp']Modrinth[/URL] • [URL='https://www.spigotmc.org/resources/1-19-1-21-%E2%AC%85%EF%B8%8F-ezrtp-%E2%9E%A1%EF%B8%8F-highly-configurable-rtp-plugin-for-minecraft-servers.129828/']SpigotMC[/URL] • [URL='https://hangar.papermc.io/EzPlugins/EzRTP']Hangar[/URL] • [URL='https://discord.gg/yWP95XfmBS']Discord[/URL][/CENTER]
 
+[SIZE=4][B]New in 3.7.0[/B][/SIZE]
+[LIST]
+[*][B]Faster /rtp:[/B] safe destinations are searched ahead of time ([icode]chunk-loading.destination-pool[/icode])
+[*][B]No more tree-top landings:[/B] [icode]safety.reject-leaves[/icode], on by default
+[*][B]Clearer statistics:[/B] unsafe-location causes say why no spot was found, and [icode]/rtp stats[/icode] shows the pool
+[*][B]Fixes:[/B] repeat destinations with biome filters, the heatmap, [icode]/rtp fake[/icode] and [icode]/rtp setcenter[/icode]
+[/LIST]
+[B]Updating?[/B] The destination pool is only on in newly generated [icode]rtp.yml[/icode] files. Add the key to turn it on.
+
 [SIZE=4][B]New in 3.6.0[/B][/SIZE]
 [LIST]
 [*][B]Keep players off water:[/B] [icode]safety.water.reject-surface: true[/icode]
@@ -28,6 +37,15 @@
 [*]Optional performance and unsafe-location monitoring exports
 [*]Folia-compatible runtime behavior for modern scheduler environments
 [/LIST]
+
+[SIZE=4][B]Performance[/B][/SIZE]
+
+Median time from [icode]/rtp[/icode] to teleport, measured by us on one machine with Paper 1.21.11.
+The other plugins ran with their default search settings, so your results may differ. For busy servers, [icode]size: auto[/icode] keeps more destinations ready.
+
+[IMG]https://raw.githubusercontent.com/ez-plugins/EzRTP/v3.x/docs/images/rtp-benchmark.png[/IMG]
+
+[URL='https://github.com/ez-plugins/EzRTP/blob/v3.x/tools/rtp-compare/RESULTS.md']Method and all numbers[/URL]
 
 [SIZE=4][B]Feature Preview[/B][/SIZE]
 
@@ -95,6 +113,11 @@
 [*][icode]ezrtp.bypass.limit[/icode] - bypass daily/weekly limits
 [*][icode]ezrtp.gui.<name>[/icode] - per-destination GUI permission nodes from [icode]gui.yml[/icode]
 [/LIST]
+
+[SIZE=3][B]Nether and End menu buttons[/B][/SIZE]
+The default [icode]gui.yml[/icode] requires [icode]ezrtp.gui.nether[/icode] and [icode]ezrtp.gui.end[/icode]. Only operators have these unless you grant them, and a button a player has no permission for is hidden from the menu.
+To give players access, grant both permissions with your permissions plugin, or set [icode]permission: ""[/icode] on the [icode]nether[/icode] and [icode]end[/icode] entries in [icode]gui.yml[/icode] and run [icode]/rtp reload[/icode].
+Each button's [icode]settings.world[/icode] must match a world on your server (defaults: [icode]world_nether[/icode] and [icode]world_the_end[/icode]).
 
 [SIZE=4][B]Configuration Files[/B][/SIZE]
 

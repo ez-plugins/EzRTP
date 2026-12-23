@@ -1,12 +1,12 @@
 # EzRTP unsafe location monitoring configuration
 #
-# Set monitoring.enabled: true to activate unsafe location observability.
-# All sections below are opt-in and have no effect unless monitoring.enabled is true.
+# Counts why candidate locations are rejected, for /rtp stats tools and bStats. It adds no work to a
+# teleport. Set monitoring.enabled: false to turn it off.
 
 unsafe-location-monitoring:
   monitoring:
-    # Master switch. Set to true to enable unsafe location tracking.
-    enabled: false
+    # Master switch for unsafe location tracking.
+    enabled: true
 
   # Console alerts and file logging for high unsafe rejection rates.
   logging:

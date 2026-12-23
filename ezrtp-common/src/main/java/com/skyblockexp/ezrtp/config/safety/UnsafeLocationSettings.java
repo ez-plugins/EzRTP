@@ -45,10 +45,10 @@ public final class UnsafeLocationSettings {
         return causes;
     }
 
-    /** Returns a settings instance with all defaults (monitoring disabled). */
+    /** Returns a settings instance with all defaults (monitoring enabled). */
     public static UnsafeLocationSettings defaults() {
         return new UnsafeLocationSettings(
-                new MonitoringSettings(false),
+                new MonitoringSettings(true),
                 new LoggingSettings(true, true, true, DEFAULT_LOG_FILE_PATH, DEFAULT_WARN_THRESHOLD_PERCENT),
                 new MetricsSettings(false, DEFAULT_EXPORT_INTERVAL_MINUTES, DEFAULT_EXPORT_PATH),
                 new CausesSettings(true));
@@ -71,7 +71,7 @@ public final class UnsafeLocationSettings {
 
         // monitoring
         ConfigurationSection monSection = section.getConfigurationSection("monitoring");
-        boolean monEnabled = monSection != null && monSection.getBoolean("enabled", false);
+        boolean monEnabled = monSection == null || monSection.getBoolean("enabled", true);
         MonitoringSettings monitoring = new MonitoringSettings(monEnabled);
 
         // logging

@@ -19,7 +19,7 @@ inventory.
 | `enabled` | `true` | Set to `false` to disable the GUI entirely. Players use `/rtp` only as a plain command. |
 | `title` | `<dark_aqua><bold>Random Teleport</bold></dark_aqua>` | Title shown at the top of the inventory. Supports MiniMessage formatting. |
 | `rows` | `5` | Number of rows in the chest GUI (1–6). Each row has 9 slots, so 5 rows = 45 slots total (0–44). |
-| `no-permission-message` | `<red>You do not have permission...</red>` | Message shown when a player clicks a destination they don’t have permission for. |
+| `no-permission-message` | `<red>You do not have permission...</red>` | Message shown if a player without permission activates a destination, or shift-clicks in the menu. Destinations a player lacks permission for are normally hidden. |
 | `no-destinations` | *(see default)* | Message shown when no destinations are available to the player. |
 | `filler.enabled` | `true` | Fill empty slots with a decorative item. |
 | `filler.material` | `GLASS_PANE` | Material used for filler items. |
@@ -68,12 +68,41 @@ worlds:
 | Field | Description |
 | :--- | :--- |
 | `slot` | Inventory slot (0–53). Omit to place entries in order. |
-| `permission` | Permission node required to click. Leave blank for no restriction. |
+| `permission` | Permission node required to see and use the entry. Without it the entry is hidden. Leave blank for no restriction. |
 | `icon.material` | Any valid Bukkit/Minecraft item ID (e.g. `GRASS_BLOCK`, `NETHERRACK`). |
 | `icon.name` | Display name. Supports MiniMessage. Supports PlaceholderAPI if installed. |
 | `icon.lore` | List of lore lines. Supports MiniMessage and PlaceholderAPI. |
 | `settings.world` | World to teleport into. Use `auto` to teleport within the player’s current world. |
 | `settings.*` | Any `rtp.yml` setting can be overridden here (radius, biomes, cost, etc.). |
+
+---
+
+## Showing the Nether and End buttons
+
+The default `gui.yml` requires `ezrtp.gui.nether` and `ezrtp.gui.end` for the Nether
+and The End buttons. Only operators have these unless you grant them, and a button a
+player has no permission for is hidden from the menu.
+
+To give players access, either grant the permissions with your permissions plugin
+(LuckPerms shown):
+
+```text
+/lp group default permission set ezrtp.gui.nether true
+/lp group default permission set ezrtp.gui.end true
+```
+
+or remove the requirement in `gui.yml` and run `/rtp reload`:
+
+```yml
+worlds:
+  nether:
+    permission: ""   # was "ezrtp.gui.nether"
+  end:
+    permission: ""   # was "ezrtp.gui.end"
+```
+
+Each button's `settings.world` must match a world on your server (defaults:
+`world_nether` and `world_the_end`).
 
 ---
 

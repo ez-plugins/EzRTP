@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.command.subcommands;
 
+import com.skyblockexp.ezrtp.teleport.DestinationPool;
 import com.skyblockexp.ezrtp.EzRtpPlugin;
 import com.skyblockexp.ezrtp.message.MessageKey;
 import com.skyblockexp.ezrtp.performance.PerformanceMonitor;
@@ -93,6 +94,21 @@ public class StatsSubcommand extends Subcommand {
         }
     }
 
+    private void displayPoolStatistics(CommandSender sender, DestinationPool.Stats pool) {
+        MessageUtil.send(sender, "<gold><bold>Destination Pool:</bold></gold>");
+        if (!pool.enabled()) {
+            MessageUtil.send(sender, "  <gray>Status: <red>Not in use</red> (off, or biome filters are set)</gray>");
+        } else {
+            MessageUtil.send(sender, "  <gray>Status: <green>Enabled</green></gray>");
+            MessageUtil.send(sender, "  <gray>Ready Now: <white>" + pool.ready() + " of " + pool.target() + "</white></gray>");
+            long requests = pool.served() + pool.missed();
+            MessageUtil.send(sender, String.format(
+                    "  <gray>Served From Pool: <green>%d</green> of %d <gray>(<green>%.1f%%</green>)</gray>",
+                    pool.served(), requests, requests == 0 ? 0.0 : 100.0 * pool.served() / requests));
+        }
+        sender.sendMessage("");
+    }
+
     /**
      * Displays RTP statistics to the sender with pagination support.
      */
@@ -127,6 +143,8 @@ public class StatsSubcommand extends Subcommand {
                         + String.format("%.0f", stats.getAverageTeleportTimeMs())
                         + "ms</white></gray>");
         sender.sendMessage("");
+
+        displayPoolStatistics(sender, service.getDestinationPoolStats());
 
         // Cache Statistics
         if (cache.isEnabled()) {

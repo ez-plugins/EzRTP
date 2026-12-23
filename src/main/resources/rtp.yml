@@ -87,6 +87,8 @@ unsafe-blocks:
   - SOUL_FIRE
 
 safety:
+  # Never put a player on top of a tree. The search looks for the ground below instead.
+  reject-leaves: true
   water:
     # NOTE: the old key 'place-dirt-on-surface' is deprecated; use 'place-block-on-surface'.
     place-block-on-surface: true
@@ -117,6 +119,31 @@ chunk-loading:
   # Avoids lag spikes on Spigot/Bukkit. Pregenerate the RTP radius first (e.g. with Chunky),
   # otherwise searches fail often.
   only-generated-chunks: false
+  # Search destinations ahead of time so /rtp does not wait for a search and chunk load.
+  # Not used for searches with biome filters (those use biomes.pre-cache).
+  # Nothing is searched while no players are online.
+  #
+  # KEEP IT ON if: you run Paper with the ezrtp-paper module, the server has about 4 GB of
+  # heap or more, and players use /rtp regularly. Teleports are then close to instant.
+  #
+  # TURN IT OFF if:
+  #  - the server has 2 GB of heap or less (held chunks add memory pressure);
+  #  - you run Spigot or Bukkit, or Paper without ezrtp-paper, and the RTP area is not
+  #    pregenerated (background searches then load chunks on the main thread);
+  #  - you run Folia (the pool has not been tested there);
+  #  - disk space is tight and the area is not pregenerated (searches can create new terrain);
+  #  - players rarely use /rtp (the memory and searches buy little).
+  destination-pool:
+    enabled: true
+    size: 5                    # ready destinations per world and set of search rules (1-64), or auto
+    auto:                      # used with size: auto
+      min: 5
+      players-per-extra: 2    # one more destination for every this many online players
+      max: 20
+    refill-interval-ticks: 20  # at most one background search is started per interval
+    max-age-seconds: 600       # older destinations are thrown away
+    keep-chunks-loaded: true   # holds a chunk ticket per destination; uses some memory
+    min-free-memory-mb: 512    # no refilling below this much free memory
   legacy-throttle:
     enabled: true
     interval-ticks: 10

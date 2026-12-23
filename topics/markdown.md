@@ -13,6 +13,15 @@ Java 17+, packaged for Bukkit/Paper/Spigot/Purpur/Folia.
 
 ---
 
+## New in 3.7.0
+
+- **Faster `/rtp`:** safe destinations are searched ahead of time (`chunk-loading.destination-pool`).
+- **No more tree-top landings:** `safety.reject-leaves`, on by default.
+- **Clearer statistics:** unsafe-location causes say why no spot was found, and `/rtp stats` shows the pool.
+- **Fixes:** repeat destinations with biome filters, the heatmap, `/rtp fake` and `/rtp setcenter`.
+
+**Updating?** The destination pool is only on in newly generated `rtp.yml` files. Add the key to turn it on.
+
 ## New in 3.6.0
 
 - **Keep players off water:** `safety.water.reject-surface: true`.
@@ -39,6 +48,15 @@ Java 17+, packaged for Bukkit/Paper/Spigot/Purpur/Folia.
 - TeamsAPI-powered faction claim RTP selection via `/rtp faction` and `/f rtp`.
 - Optional performance and unsafe-location monitoring exports.
 - Folia-compatible runtime behavior for modern server scheduling models.
+
+### Performance
+
+Median time from `/rtp` to teleport, measured by us on one machine with Paper 1.21.11.
+The other plugins ran with their default search settings, so your results may differ. For busy servers, `size: auto` keeps more destinations ready.
+
+![RTP speed compared with other plugins](https://raw.githubusercontent.com/ez-plugins/EzRTP/v3.x/docs/images/rtp-benchmark.png)
+
+[Method and all numbers](https://github.com/ez-plugins/EzRTP/blob/v3.x/tools/rtp-compare/RESULTS.md)
 
 ### Feature Preview
 
@@ -113,6 +131,33 @@ Java 17+, packaged for Bukkit/Paper/Spigot/Purpur/Folia.
 | `ezrtp.bypass.cooldown` | `limits.yml` defaults | Cooldown bypass |
 | `ezrtp.bypass.limit` | `limits.yml` defaults | Daily/weekly limit bypass |
 | `ezrtp.gui.<name>` | `gui.yml` entries | Per-destination GUI access |
+
+### Nether and End menu buttons
+
+The default `gui.yml` requires `ezrtp.gui.nether` and `ezrtp.gui.end` for the Nether
+and The End buttons. Only operators have these unless you grant them, and a button a
+player has no permission for is hidden from the menu.
+
+To give players access, either grant the permissions with your permissions plugin
+(LuckPerms shown):
+
+```text
+/lp group default permission set ezrtp.gui.nether true
+/lp group default permission set ezrtp.gui.end true
+```
+
+or remove the requirement in `gui.yml` and run `/rtp reload`:
+
+```yml
+worlds:
+  nether:
+    permission: ""   # was "ezrtp.gui.nether"
+  end:
+    permission: ""   # was "ezrtp.gui.end"
+```
+
+Each button's `settings.world` must match a world on your server (defaults:
+`world_nether` and `world_the_end`).
 
 ---
 

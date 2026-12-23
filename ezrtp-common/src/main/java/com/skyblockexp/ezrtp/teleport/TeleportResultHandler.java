@@ -1,5 +1,7 @@
 package com.skyblockexp.ezrtp.teleport;
 
+import java.util.List;
+import com.skyblockexp.ezrtp.teleport.heatmap.HeatmapSimulationStore;
 import com.skyblockexp.ezrtp.config.effects.ParticleSettings;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 import com.skyblockexp.ezrtp.message.MessageKey;
@@ -25,6 +27,17 @@ public final class TeleportResultHandler {
     private final MessageProvider messageProvider;
     private final RtpStatistics statistics;
     private final LocationFinder locationFinder;
+    // Where players were actually sent, for /rtp heatmap. In memory only.
+    private final HeatmapSimulationStore teleportHistory = new HeatmapSimulationStore();
+
+    /** Key under which the history keeps the teleports into one biome. */
+    public static String historyKey(String worldName, org.bukkit.block.Biome biome) {
+        return worldName + '#' + com.skyblockexp.ezrtp.util.compat.BiomeCompat.safeName(biome);
+    }
+
+    public HeatmapSimulationStore getTeleportHistory() {
+        return teleportHistory;
+    }
 
     public TeleportResultHandler(
             org.bukkit.plugin.java.JavaPlugin plugin,
@@ -49,12 +62,14 @@ public final class TeleportResultHandler {
             sendSuccessMessage(player, destination, result);
         }
         playParticles(destination, teleportSettings.getParticleSettings());
-        statistics.recordAttempt(true, duration, biome, cacheHit, cacheChecked);
-        if (!cacheHit && validLocation != null) {
-            locationFinder.cacheValidLocation(validLocation, teleportSettings);
+        if (destination.getWorld() != null) {
+            String worldName = destination.getWorld().getName();
+            teleportHistory.addSamples(worldName, List.of(destination));
+            if (biome != null) {
+                teleportHistory.addSamples(historyKey(worldName, biome), List.of(destination));
+            }
         }
-        // Attempt to unload the old chunk if it's now empty
-        unloadOldChunk(player.getLocation(), destination);
+        statistics.recordAttempt(true, duration, biome, cacheHit, cacheChecked);
     }
 
     /**
@@ -163,40 +178,6 @@ public final class TeleportResultHandler {
                 particleSettings.getCount(),
                 particleSettings.getOffsetX(), particleSettings.getOffsetY(), particleSettings.getOffsetZ(),
                 particleSettings.getExtra(), null, particleSettings.isForce());
-    }
-
-    private void unloadOldChunk(Location oldLocation, Location newLocation) {
-        World oldWorld = oldLocation.getWorld();
-        if (oldWorld == null) {
-            return;
-        }
-        int oldChunkX = oldLocation.getBlockX() >> 4;
-        int oldChunkZ = oldLocation.getBlockZ() >> 4;
-        scheduler.executeRegion(oldWorld, oldChunkX, oldChunkZ, () -> {
-            try {
-                org.bukkit.Chunk oldChunk = oldLocation.getWorld().getChunkAt(oldLocation);
-                if (oldLocation.getWorld().isChunkLoaded(oldChunk.getX(), oldChunk.getZ())) {
-                    // Check if chunk has no entities (mobs, items, etc.)
-                    if (oldChunk.getEntities().length == 0) {
-                        // Check if any online players are in this chunk
-                        boolean hasPlayers = false;
-                        for (org.bukkit.entity.Player p : plugin.getServer().getOnlinePlayers()) {
-                            if (p.getWorld().equals(oldLocation.getWorld()) &&
-                                (p.getLocation().getBlockX() >> 4) == oldChunk.getX() &&
-                                (p.getLocation().getBlockZ() >> 4) == oldChunk.getZ()) {
-                                hasPlayers = true;
-                                break;
-                            }
-                        }
-                        if (!hasPlayers) {
-                            oldLocation.getWorld().unloadChunkRequest(oldChunk.getX(), oldChunk.getZ());
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-                // Ignore errors in chunk unloading
-            }
-        });
     }
 
     private void triggerCacheWarmup(RandomTeleportSettings teleportSettings) {

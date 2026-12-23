@@ -15,6 +15,11 @@ public record ClaimOverlaySettings(boolean enabled, ClaimOverlayStyle style, jav
         return new ClaimOverlaySettings(enabled, style, parseColor(rawColor), lineWidth);
     }
 
+    /** The same style with the overlay switched on, for a command that asks for it. */
+    public ClaimOverlaySettings asEnabled() {
+        return new ClaimOverlaySettings(true, style, color, lineWidth);
+    }
+
     public static ClaimOverlaySettings defaults() {
         return new ClaimOverlaySettings(false, ClaimOverlayStyle.BORDER, parseColor("#00FFFF"), 1);
     }

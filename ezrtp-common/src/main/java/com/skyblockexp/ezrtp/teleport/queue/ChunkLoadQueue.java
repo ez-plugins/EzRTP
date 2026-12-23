@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport.queue;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.platform.ChunkLoadStrategy;
 import com.skyblockexp.ezrtp.platform.PlatformScheduler;
 import com.skyblockexp.ezrtp.platform.PlatformTask;
@@ -295,8 +296,7 @@ public final class ChunkLoadQueue {
         // Check memory and adjust processing rate
         int effectiveMaxChunks = maxChunksPerTick;
         if (minFreeMemoryMb > 0) {
-            Runtime runtime = Runtime.getRuntime();
-            long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+            long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
             if (freeMemoryMb < minFreeMemoryMb) {
                 // Reduce chunk loading rate when memory is low (minimum 1 chunk per tick)
                 effectiveMaxChunks = Math.max(1, maxChunksPerTick / 2);

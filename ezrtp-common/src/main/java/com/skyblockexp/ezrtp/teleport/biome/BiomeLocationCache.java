@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport.biome;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.teleport.RandomTeleportService;
 import com.skyblockexp.ezrtp.teleport.ChunkyWarmupCoordinator;
 import com.skyblockexp.ezrtp.platform.PlatformScheduler;
@@ -207,8 +208,7 @@ public final class BiomeLocationCache {
         locations.addLast(new CachedLocation(location.clone(), System.currentTimeMillis(), isOnWater(location)));
 
         // Log cache addition with memory info (only at fine level to avoid spam)
-        Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         plugin.getLogger().fine(String.format(
             "[BiomeCache] Cached location for %s in world '%s' (total: %d, Memory: %dMB free)",
             BiomeCompat.safeName(biome), worldName, locations.size(), freeMemoryMb
@@ -324,7 +324,7 @@ public final class BiomeLocationCache {
                               RandomTeleportService teleportService, int completedCount) {
         // Check memory before starting warmup
         Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         long totalMemoryMb = runtime.totalMemory() / (1024L * 1024L);
         
         if (freeMemoryMb < 256) { // Less than 256MB free memory
@@ -359,7 +359,7 @@ public final class BiomeLocationCache {
                 // Check if we have enough memory for batch processing
                 long memoryPerLocationEstimate = 50; // Rough estimate of memory per location in KB
                 long estimatedMemoryKb = batchSize * memoryPerLocationEstimate;
-                long freeMemoryKb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / 1024L;
+                long freeMemoryKb = HeapHeadroom.availableBytes() / 1024L;
                 
                 int effectiveBatchSize = batchSize;
                 if (freeMemoryKb < estimatedMemoryKb * 2) { // Need at least 2x the estimated memory
@@ -439,8 +439,7 @@ public final class BiomeLocationCache {
     private void warmupAttempt(World world, com.skyblockexp.ezrtp.config.RandomTeleportSettings settings,
                               RandomTeleportService teleportService, Runnable onSuccess) {
         // Check memory before attempting warmup
-        Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         
         if (freeMemoryMb < 128) { // Critically low memory
             plugin.getLogger().warning(String.format(

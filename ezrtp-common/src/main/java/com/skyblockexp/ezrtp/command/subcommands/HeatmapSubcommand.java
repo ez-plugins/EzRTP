@@ -1,11 +1,11 @@
 package com.skyblockexp.ezrtp.command.subcommands;
 
+import com.skyblockexp.ezrtp.teleport.TeleportResultHandler;
 import com.skyblockexp.ezrtp.EzRtpPlugin;
 import com.skyblockexp.ezrtp.config.EzRtpConfiguration;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 import com.skyblockexp.ezrtp.config.teleport.SearchPattern;
 import com.skyblockexp.ezrtp.teleport.RandomTeleportService;
-import com.skyblockexp.ezrtp.teleport.biome.BiomeLocationCache;
 import com.skyblockexp.ezrtp.teleport.search.BiomeSearchStrategy;
 import com.skyblockexp.ezrtp.teleport.search.CircularSearchStrategy;
 import com.skyblockexp.ezrtp.teleport.search.SquareSearchStrategy;
@@ -151,16 +151,9 @@ public class HeatmapSubcommand extends Subcommand {
             return;
         }
 
-        BiomeLocationCache cache = service.getBiomeCache();
-        if (targetBiome != null && (cache == null || !cache.isEnabled())) {
-            com.skyblockexp.ezrtp.util.MessageUtil.send(player,
-                    plugin.getMessageProvider().format(com.skyblockexp.ezrtp.message.MessageKey.HEATMAP_BIOME_CACHING_DISABLED, player));
-            return;
-        }
-
         String worldName = player.getWorld().getName();
 
-        HeatmapSampleSet sampleSet = collectHeatmapSamples(cache, worldName, targetBiome);
+        HeatmapSampleSet sampleSet = collectHeatmapSamples(worldName, targetBiome);
         List<Location> locations = sampleSet.samples();
 
         // Generate heatmap data
@@ -181,6 +174,9 @@ public class HeatmapSubcommand extends Subcommand {
         }
         // Generate and give the map to the player
         ClaimOverlaySettings overlaySettings = resolveOverlaySettings(configuration);
+        if (overlayRequested) {
+            overlaySettings = overlaySettings.asEnabled();
+        }
         List<ClaimChunkOverlay> overlayClaims = resolveOverlayClaims(player, worldName, overlayRequested, overlaySettings);
         ItemStack mapItem = mapService.createHeatmapMap(heatmap, player, centerX, centerZ, radius, overlayClaims, overlaySettings);
         if (mapItem == null) {
@@ -232,10 +228,8 @@ public class HeatmapSubcommand extends Subcommand {
             return;
         }
 
-        BiomeLocationCache cache = service.getBiomeCache();
-
         String worldName = player.getWorld().getName();
-        HeatmapSampleSet sampleSet = collectHeatmapSamples(cache, worldName, null);
+        HeatmapSampleSet sampleSet = collectHeatmapSamples(worldName, null);
         List<Location> locations = sampleSet.samples();
 
         // Generate heatmap data
@@ -261,6 +255,9 @@ public class HeatmapSubcommand extends Subcommand {
         int centerZ = settings != null ? settings.getCenterZ() : 0;
         int radius = settings != null ? settings.getMaximumRadius() : 1000;
         ClaimOverlaySettings overlaySettings = resolveOverlaySettings(configuration);
+        if (overlayRequested) {
+            overlaySettings = overlaySettings.asEnabled();
+        }
         List<ClaimChunkOverlay> overlayClaims = resolveOverlayClaims(player, worldName, overlayRequested, overlaySettings);
         if (mapService.saveHeatmapAsPng(heatmap, outputFile, centerX, centerZ, radius, overlayClaims, overlaySettings)) {
             player.sendMessage("§aHeatmap saved successfully!");
@@ -288,32 +285,27 @@ public class HeatmapSubcommand extends Subcommand {
         return formatted.toString();
     }
 
-    private HeatmapSampleSet collectHeatmapSamples(BiomeLocationCache cache, String worldName, Biome biome) {
+    /**
+     * Where players were actually sent, optionally only into one biome. Simulated points have no
+     * biome, so they are only added without one.
+     */
+    private HeatmapSampleSet collectHeatmapSamples(String worldName, Biome biome) {
         if (worldName == null) {
-            return new HeatmapSampleSet(Collections.emptyList(), 0, 0);
+            return new HeatmapSampleSet(Collections.emptyList(), 0);
         }
-        List<Location> cached = Collections.emptyList();
-        if (cache != null && cache.isEnabled()) {
-            cached = biome != null
-                    ? cache.getLocations(worldName, biome)
-                    : cache.getAllLocations(worldName);
-        }
-        List<Location> combined = cached != null
-            ? new ArrayList<>(cached)
-            : new ArrayList<>();
-        int simulatedCount = 0;
-        if (biome == null && heatmapSimulationStore != null) {
-            List<Location> simulated = heatmapSimulationStore.getSamples(worldName);
-            if (simulated != null) {
-                combined.addAll(simulated);
-                simulatedCount = simulated.size();
-            }
-        }
-        int cachedCount = cached != null ? cached.size() : 0;
-        return new HeatmapSampleSet(combined, cachedCount, simulatedCount);
+        RandomTeleportService service = teleportServiceSupplier.get();
+        String key = biome == null ? worldName : TeleportResultHandler.historyKey(worldName, biome);
+        List<Location> combined = service != null && service.getTeleportHistory() != null
+                ? new ArrayList<>(service.getTeleportHistory().getSamples(key))
+                : new ArrayList<>();
+        List<Location> simulated = biome == null && heatmapSimulationStore != null
+                ? heatmapSimulationStore.getSamples(worldName)
+                : Collections.emptyList();
+        combined.addAll(simulated);
+        return new HeatmapSampleSet(combined, simulated.size());
     }
 
-    private record HeatmapSampleSet(List<Location> samples, int cachedCount, int simulatedCount) {
+    private record HeatmapSampleSet(List<Location> samples, int simulatedCount) {
         private HeatmapSampleSet {
             samples = samples != null ? samples : Collections.emptyList();
         }
@@ -337,6 +329,13 @@ public class HeatmapSubcommand extends Subcommand {
         }
         boolean hasAdminPermission = player.hasPermission("ezrtp.heatmap.claims") || player.isOp();
         if (!hasAdminPermission) {
+            return Collections.emptyList();
+        }
+        // TeamsAPI is optional: check for the plugin before touching any of its classes.
+        if (!plugin.getServer().getPluginManager().isPluginEnabled("TeamsAPI")) {
+            if (overlayRequested) {
+                player.sendMessage("§eTeamsAPI is not installed, so claims are not shown on this heatmap.");
+            }
             return Collections.emptyList();
         }
         if (!TeamsAPI.isAvailable() || !TeamsAPI.isClaimAvailable()) {

@@ -26,7 +26,19 @@ public enum UnsafeLocationCause {
     /** The Y coordinate is outside the configured range, or the location is outside the world border. */
     OUT_OF_BOUNDS("Out of Bounds"),
 
-    /** The candidate location could not be generated at all (null resolved from world). */
+    /** Nothing solid to stand on within the surface scan depth. */
+    NO_GROUND("No Solid Ground"),
+
+    /** Solid blocks were found, but none with room for a player above it. */
+    NO_HEADROOM("No Headroom"),
+
+    /** Leaves, and no ground below them that could be used. */
+    TREE_CANOPY("Tree Canopy"),
+
+    /** No existing chunk was picked while {@code only-generated-chunks} is on. */
+    NOT_GENERATED("Ungenerated Chunk"),
+
+    /** The candidate location could not be generated, for a reason not covered above. */
     NULL_CANDIDATE("Null Candidate"),
 
     /** A catch-all for any other safety rejection not covered by the above values. */

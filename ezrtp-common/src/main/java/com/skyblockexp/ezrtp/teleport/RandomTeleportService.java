@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.config.teleport.ChunkLoadingSettings;
 import com.skyblockexp.ezrtp.performance.PerformanceMonitor;
 import com.skyblockexp.ezrtp.unsafe.UnsafeLocationMonitor;
@@ -61,6 +62,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
     private final TeleportQueueManager queueManager;
     private final TeleportCostCalculator costCalculator;
     private final TeleportExecutor teleportExecutor;
+    private final DestinationPool destinationPool;
     private final DebugFileLogger debugFileLogger;
     private final ExecutorService biomeFilterExecutor;
 
@@ -86,6 +88,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
                                  com.skyblockexp.ezrtp.teleport.ChunkyWarmupCoordinator chunkyWarmupCoordinator,
                                  PvpTagService pvpTagService) {
         this.plugin = plugin;
+        HeapHeadroom.start();
         this.chunkyAPI = chunkyAPI;
         this.chunkyWarmupCoordinator = chunkyWarmupCoordinator;
         this.pvpTagService = pvpTagService;
@@ -114,9 +117,16 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
         this.costCalculator = new TeleportCostCalculator(economyService, costResolver);
         this.teleportExecutor = new TeleportExecutor(plugin, platformRuntime.scheduler(), messageProvider, statistics,
                 costCalculator, countdownManager, locationFinder, queueManager, () -> this.settings);
+        this.destinationPool = new DestinationPool(plugin, platformRuntime.scheduler(),
+                locationFinder::generateSafeLocationForCache,
+                (location, candidateSettings) -> locationValidator.isSafe(location, candidateSettings)
+                        && !locationValidator.isProtectedByClaims(location, candidateSettings),
+                chunkLoadQueue::requestChunkLoad);
+        this.teleportExecutor.setDestinationPool(destinationPool);
 
         applyRareBiomeSettings(this.settings);
         applyCacheSettings(this.settings);
+        destinationPool.configure(this.settings);
     }
 
     public CompletableFuture<Location> generateSafeLocationForChunk(org.bukkit.World world, int chunkX, int chunkZ, RandomTeleportSettings teleportSettings) {
@@ -131,6 +141,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
 
         applyRareBiomeSettings(newSettings);
         applyCacheSettings(newSettings);
+        destinationPool.configure(newSettings);
     }
 
     public void setEconomyService(EconomyService economyService) {
@@ -151,6 +162,15 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
 
     public RtpStatistics getStatistics() {
         return statistics;
+    }
+
+    /** Destinations players were teleported to since the server started. */
+    public com.skyblockexp.ezrtp.teleport.heatmap.HeatmapSimulationStore getTeleportHistory() {
+        return teleportExecutor.getTeleportHistory();
+    }
+
+    public DestinationPool.Stats getDestinationPoolStats() {
+        return destinationPool.stats();
     }
 
     public BiomeLocationCache getBiomeCache() {
@@ -175,6 +195,8 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
 
     public void shutdown() {
         teleportExecutor.shutdown();
+        destinationPool.shutdown();
+        HeapHeadroom.stop();
         biomeCache.shutdown();
         rareBiomeRegistry.shutdown();
         chunkLoadQueue.shutdown();
@@ -244,7 +266,7 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
             
             // Check memory before enabling cache
             Runtime runtime = Runtime.getRuntime();
-            long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+            long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
             long totalMemoryMb = runtime.totalMemory() / (1024L * 1024L);
             
             if (freeMemoryMb < 512) { // Less than 512MB free memory

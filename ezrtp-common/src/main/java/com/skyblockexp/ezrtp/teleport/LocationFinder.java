@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.config.biome.BiomeSearchSettings;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 import com.skyblockexp.ezrtp.config.safety.SafetySettings;
@@ -24,6 +25,7 @@ import com.skyblockexp.ezrtp.platform.PlatformRuntime;
 import com.skyblockexp.ezrtp.platform.PlatformScheduler;
 import com.skyblockexp.ezrtp.platform.PlatformWorldAccess;
 import org.bukkit.block.Biome;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.bukkit.block.Block;
@@ -42,6 +44,10 @@ public final class LocationFinder {
 
     /** Coordinates tried per attempt to find an existing chunk, when only those are searched. */
     private static final int GENERATED_CHUNK_PICKS = 8;
+    /** Offsets, wrapped inside the chunk, of the other columns tried under a tree canopy. */
+    private static final int[][] NEARBY_COLUMN_OFFSETS = {
+        {4, 0}, {0, 4}, {-4, 0}, {0, -4}, {7, 7}, {-7, 7}, {7, -7}, {-7, -7}
+    };
 
     private static final int NETHER_ROOF_Y = 127;
     private static final int DEFAULT_SURFACE_SCAN_DEPTH = 20;
@@ -124,8 +130,7 @@ public final class LocationFinder {
         }
 
         // Check memory safety before starting expensive search operations
-        Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         if (chunkyWarmupCoordinator != null && !chunkyWarmupCoordinator.hasSufficientMemory()) {
             plugin.getLogger().warning(String.format("Low memory detected (%dMB free), using cache-only mode", freeMemoryMb));
             boolean cacheChecked = false;
@@ -133,21 +138,13 @@ public final class LocationFinder {
             if (biomeCache.isEnabled() && LocationValidator.hasBiomeFilters(currentSettings)) {
                 cacheChecked = true;
                 Location cachedLocation = biomeCache.get(world, currentSettings.getBiomeInclude(), currentSettings.getBiomeExclude());
-                if (cachedLocation != null && validator.isSafe(cachedLocation, currentSettings)
-                        && !validator.isProtectedByClaims(cachedLocation, currentSettings)) {
-                    return CompletableFuture.completedFuture(new SearchResult(Optional.of(cachedLocation), false, true, true, false, false, SearchLimitType.NONE));
-                }
-            }
-            // Try fallback cache
-            if (currentSettings.isEnableFallbackToCache() && biomeCache.isEnabled()) {
-                cacheChecked = true;
-                Location cachedLocation = getFallbackCachedLocation(world, currentSettings, false);
                 if (cachedLocation != null) {
-                    return CompletableFuture.completedFuture(new SearchResult(Optional.of(cachedLocation), false, true, true, true, false, SearchLimitType.NONE));
+                    return validateCached(world, cachedLocation, currentSettings).thenApply(valid -> valid
+                            ? cacheHit(cachedLocation)
+                            : lowMemoryFallback(world, currentSettings, true));
                 }
             }
-            // Memory too low for search
-            return CompletableFuture.completedFuture(new SearchResult(Optional.empty(), false, false, cacheChecked, false, false, SearchLimitType.NONE));
+            return CompletableFuture.completedFuture(lowMemoryFallback(world, currentSettings, cacheChecked));
         }
 
         // Reduce max attempts if memory is getting low (between 256MB and 512MB free)
@@ -174,16 +171,70 @@ public final class LocationFinder {
             }
         }
 
-        boolean cacheChecked = false;
         if (biomeCache.isEnabled() && LocationValidator.hasBiomeFilters(currentSettings)) {
-            cacheChecked = true;
             Location cachedLocation = biomeCache.get(world, currentSettings.getBiomeInclude(), currentSettings.getBiomeExclude());
-            if (cachedLocation != null && validator.isSafe(cachedLocation, currentSettings)
-                    && !validator.isProtectedByClaims(cachedLocation, currentSettings)) {
-                return CompletableFuture.completedFuture(new SearchResult(Optional.of(cachedLocation), false, true, true, false, false, SearchLimitType.NONE));
+            if (cachedLocation != null) {
+                RandomTeleportSettings searchSettings = adjustedSettings;
+                return validateCached(world, cachedLocation, currentSettings).thenCompose(valid -> valid
+                        ? CompletableFuture.completedFuture(cacheHit(cachedLocation))
+                        : search(world, searchSettings, true));
+            }
+            return search(world, adjustedSettings, true);
+        }
+        return search(world, adjustedSettings, false);
+    }
+
+    private static SearchResult cacheHit(Location location) {
+        return new SearchResult(Optional.of(location), false, true, true, false, false, SearchLimitType.NONE);
+    }
+
+    private SearchResult lowMemoryFallback(World world, RandomTeleportSettings settings, boolean cacheChecked) {
+        if (settings.isEnableFallbackToCache() && biomeCache.isEnabled()) {
+            cacheChecked = true;
+            Location cachedLocation = getFallbackCachedLocation(world, settings, false);
+            if (cachedLocation != null) {
+                return new SearchResult(Optional.of(cachedLocation), false, true, true, true, false, SearchLimitType.NONE);
             }
         }
+        // Memory too low for search
+        return new SearchResult(Optional.empty(), false, false, cacheChecked, false, false, SearchLimitType.NONE);
+    }
 
+    /**
+     * Checks a cached location on its region thread. An unloaded chunk is loaded through the
+     * chunk queue first, because reading its blocks would load it on the main thread.
+     */
+    private CompletableFuture<Boolean> validateCached(World world, Location location, RandomTeleportSettings settings) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        int chunkX = location.getBlockX() >> 4;
+        int chunkZ = location.getBlockZ() >> 4;
+        Runnable check = () -> {
+            try {
+                result.complete(validator.isSafe(location, settings)
+                        && !validator.isProtectedByClaims(location, settings));
+            } catch (RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        };
+        scheduler.executeRegion(world, chunkX, chunkZ, () -> {
+            if (chunkLoadQueue == null || world.isChunkLoaded(chunkX, chunkZ)) {
+                check.run();
+                return;
+            }
+            chunkLoadQueue.requestChunkLoad(world, chunkX, chunkZ).whenComplete((chunk, ex) -> {
+                if (ex != null) {
+                    result.complete(false);
+                } else {
+                    scheduler.executeRegion(world, chunkX, chunkZ, check);
+                }
+            });
+        });
+        return result;
+    }
+
+    private CompletableFuture<SearchResult> search(World world,
+                                                   RandomTeleportSettings adjustedSettings,
+                                                   boolean cacheChecked) {
         logSearchStart(world, adjustedSettings);
         SearchContext searchContext = new SearchContext(adjustedSettings.getBiomeSearchSettings(), isRareSearch(adjustedSettings));
         // When async-mode is false, serialise this search through the dedicated single-thread executor
@@ -210,8 +261,7 @@ public final class LocationFinder {
         }
 
         // Apply memory-based adjustments for cache generation too
-        Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         RandomTeleportSettings adjustedSettings = teleportSettings;
         if (freeMemoryMb < 512) {
             int reducedAttempts = Math.max(4, teleportSettings.getMaxAttempts() / 8); // Even more aggressive for cache generation
@@ -284,7 +334,7 @@ public final class LocationFinder {
                     sb.append("  center=(").append(currentSettings.getCenterX()).append(',').append(currentSettings.getCenterZ()).append(")\n");
                     sb.append("  radius=[").append(currentSettings.getMinimumRadius()).append(',').append(resolveMaximumRadius(world, currentSettings)).append("] useWorldBorder=").append(currentSettings.useWorldBorderRadius()).append("\n");
                     sb.append("  attemptsAllowed=").append(attemptLimit).append(" attemptsUsed=").append(attempt).append("\n");
-                    sb.append("  minY=").append(getWorldMinHeight(world)).append(" maxY=").append(getWorldMaxHeight(world)).append("\n");
+                    sb.append("  minY=").append(com.skyblockexp.ezrtp.util.compat.WorldHeightCompat.minHeight(world)).append(" maxY=").append(world.getMaxHeight()).append("\n");
                     sb.append("  biomeInclude=").append(currentSettings.getBiomeInclude()).append("\n");
                     sb.append("  biomeExclude=").append(currentSettings.getBiomeExclude()).append("\n");
                     sb.append("  rareSearch=").append(isRareSearch(currentSettings)).append("\n");
@@ -297,6 +347,7 @@ public final class LocationFinder {
             return CompletableFuture.completedFuture(new SearchResult(Optional.empty(), noValidBiome, false, cacheChecked, false, false, SearchLimitType.NONE));
         }
 
+        context.emptyCause = null;
         return generateCandidateLocationAsync(world, currentSettings, context).thenCompose(candidate -> {
             if (context.hasLimitBeenHit()) {
                 return completeDueToLimit(world, currentSettings, context, cacheChecked);
@@ -319,7 +370,8 @@ public final class LocationFinder {
                     }
                     logCandidateRejection(world, currentSettings, attempt, candidate, "unsafe_or_null_candidate");
                     statistics.recordSafetyFailure();
-                    recordUnsafeCause(candidate, currentSettings);
+                    recordUnsafeCause(candidate == null && context.emptyCause != null
+                            ? context.emptyCause : filterResult.unsafeCause());
                     return attemptFindLocation(world, currentSettings, attempt + 1, rejectedForBiome, context, cacheChecked);
                 }
 
@@ -356,10 +408,12 @@ public final class LocationFinder {
 
     private SearchFilterChain createSearchFilterChain() {
         SearchFilter safetyFilter = (candidate, settings) -> {
-            if (candidate == null || !validator.isSafe(candidate, settings)) {
-                return SearchFilterResult.rejected(SearchFilterResult.RejectionReason.UNSAFE_OR_NULL_CANDIDATE);
+            if (candidate == null) {
+                return SearchFilterResult.unsafe(UnsafeLocationCause.NULL_CANDIDATE);
             }
-            return SearchFilterResult.pass();
+            return validator.checkSafety(candidate, settings)
+                    .map(SearchFilterResult::unsafe)
+                    .orElseGet(SearchFilterResult::pass);
         };
 
         SearchFilter biomeFilter = (candidate, settings) -> {
@@ -443,6 +497,7 @@ public final class LocationFinder {
             }
         }
 
+        context.bounds = new ColumnBounds(centerX, centerZ, min, max);
         BiomeSearchStrategy strategy = this.searchStrategy != null ? this.searchStrategy : new UniformSearchStrategy();
         Measurements.incCandidateGeneration();
         int[] coordinates = strategy.generateCandidateCoordinates(
@@ -488,6 +543,7 @@ public final class LocationFinder {
             if (picksLeft > 1) {
                 loadIfGenerated(world, nextPick.get(), nextPick, picksLeft - 1, currentSettings, context, future);
             } else {
+                context.emptyCause = UnsafeLocationCause.NOT_GENERATED;
                 future.complete(null);
             }
         };
@@ -531,16 +587,18 @@ public final class LocationFinder {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         boolean wasChunkLoaded = world.isChunkLoaded(chunkX, chunkZ);
+        Consumer<UnsafeLocationCause> onEmpty = cause -> context.emptyCause = cause;
 
         // Platform fast-path: runtime module decides whether snapshot validation is supported.
         // Snapshot validation is loaded-chunk only. Unloaded chunks skip snapshot checks and are
         // routed through ChunkLoadQueue/ChunkLoadStrategy in the async branch below.
         if (wasChunkLoaded) {
             int highestY = surfaceY(world, x, z);
-            int minY = getWorldMinHeight(world);
+            int minY = com.skyblockexp.ezrtp.util.compat.WorldHeightCompat.minHeight(world);
             if (highestY > minY) {
                 Location snapValidated = snapshotValidate(world, x, z, highestY, minY);
-                if (snapValidated != null) {
+                if (snapValidated != null && !isRejectedLeaves(currentSettings,
+                        snapValidated.clone().subtract(0, 1, 0).getBlock().getType())) {
                     future.complete(snapValidated);
                     return;
                 }
@@ -561,7 +619,7 @@ public final class LocationFinder {
                         onMissing.run();
                         return;
                     }
-                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future));
+                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future, onEmpty, context.bounds));
                 }).exceptionally(ex -> {
                     future.completeExceptionally(ex);
                     return null;
@@ -570,11 +628,11 @@ public final class LocationFinder {
                 scheduler.executeRegion(world, chunkX, chunkZ, () -> {
                     Measurements.incChunkLoadRequest();
                     world.loadChunk(chunkX, chunkZ);
-                    handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future);
+                    handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future, onEmpty, context.bounds);
                 });
             }
         } else {
-            scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, true, currentSettings, future));
+            scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, true, currentSettings, future, onEmpty, context.bounds));
         }
     }
 
@@ -585,15 +643,17 @@ public final class LocationFinder {
                                            int chunkZ,
                                            boolean chunkWasLoaded,
                                            RandomTeleportSettings currentSettings,
-                                           CompletableFuture<Location> future) {
+                                           CompletableFuture<Location> future,
+                                           Consumer<UnsafeLocationCause> onEmpty,
+                                           ColumnBounds bounds) {
         try {
-            Location candidate = resolveCandidateLocation(world, x, z, currentSettings);
+            Location candidate = resolveInChunk(world, x, z, currentSettings, bounds, onEmpty);
             if (candidate == null) {
                 try {
                     if (currentSettings != null && currentSettings.isDebugRejectionLoggingEnabled()) {
                         int highestY = surfaceY(world, x, z);
-                        int minY = getWorldMinHeight(world);
-                        int maxY = getWorldMaxHeight(world) - 1;
+                        int minY = com.skyblockexp.ezrtp.util.compat.WorldHeightCompat.minHeight(world);
+                        int maxY = world.getMaxHeight() - 1;
                         StringBuilder sb = new StringBuilder();
                         sb.append("EzRTP debug: candidate null for world '").append(world.getName()).append("'\n");
                         sb.append("  coords=(").append(x).append(',').append(z).append(")\n");
@@ -624,9 +684,41 @@ public final class LocationFinder {
         }
     }
 
-    private Location resolveCandidateLocation(World world, int x, int z, RandomTeleportSettings settings) {
-        int minY = getWorldMinHeight(world);
-        int maxY = getWorldMaxHeight(world) - 1;
+    /**
+     * Finds a standing spot in the picked column. If that column is under a tree canopy, a few other
+     * columns of the same chunk are tried before the chunk is given up: it is already loaded, and
+     * picking a new candidate would load another one.
+     */
+    private Location resolveInChunk(World world, int x, int z, RandomTeleportSettings settings,
+                                    ColumnBounds bounds, Consumer<UnsafeLocationCause> onEmpty) {
+        UnsafeLocationCause[] reason = new UnsafeLocationCause[1];
+        Location candidate = resolveCandidateLocation(world, x, z, settings, cause -> reason[0] = cause);
+        if (candidate != null) {
+            return candidate;
+        }
+        if (reason[0] == UnsafeLocationCause.TREE_CANOPY) {
+            for (int[] offset : NEARBY_COLUMN_OFFSETS) {
+                int nearX = (x & ~15) | ((x + offset[0]) & 15);
+                int nearZ = (z & ~15) | ((z + offset[1]) & 15);
+                if (bounds != null && !bounds.allows(x, z, nearX, nearZ)) {
+                    continue;
+                }
+                candidate = resolveCandidateLocation(world, nearX, nearZ, settings, cause -> {});
+                if (candidate != null) {
+                    return candidate;
+                }
+            }
+        }
+        if (reason[0] != null) {
+            onEmpty.accept(reason[0]);
+        }
+        return null;
+    }
+
+    private Location resolveCandidateLocation(World world, int x, int z, RandomTeleportSettings settings,
+                                              Consumer<UnsafeLocationCause> onEmpty) {
+        int minY = com.skyblockexp.ezrtp.util.compat.WorldHeightCompat.minHeight(world);
+        int maxY = world.getMaxHeight() - 1;
         if (world.getEnvironment() == World.Environment.NETHER) {
             maxY = Math.min(maxY, NETHER_ROOF_Y - 1);
         }
@@ -634,24 +726,40 @@ public final class LocationFinder {
         if (world.getEnvironment() != World.Environment.NORMAL) {
             int highestY = Math.min(surfaceY(world, x, z), maxY);
             if (highestY <= minY) {
+                onEmpty.accept(UnsafeLocationCause.VOID);
                 return null;
             }
-            return findPassableLocation(world, x, z, highestY, minY, settings);
+            return findPassableLocation(world, x, z, highestY, minY, settings, onEmpty);
         }
 
         int highestY = surfaceY(world, x, z);
         if (highestY <= minY) {
+            onEmpty.accept(UnsafeLocationCause.VOID);
             return null;
         }
-        return findPassableLocation(world, x, z, highestY, minY, settings);
+        return findPassableLocation(world, x, z, highestY, minY, settings, onEmpty);
     }
 
-    private Location findPassableLocation(World world, int x, int z, int startY, int minY, RandomTeleportSettings settings) {
+    private Location findPassableLocation(World world, int x, int z, int startY, int minY, RandomTeleportSettings settings,
+                                          Consumer<UnsafeLocationCause> onEmpty) {
         int searchMinY = resolveSearchMinY(world, startY, minY, settings);
+        // What the column held, to name the reason if no spot is found. Uses only blocks read anyway.
+        boolean lava = false;
+        boolean water = false;
+        boolean leaves = false;
+        boolean noHeadroom = false;
         for (int y = startY; y > searchMinY; y--) {
             Measurements.incBlockAccess();
             Block block = world.getBlockAt(x, y, z);
-            if (!block.getType().isSolid()) {
+            org.bukkit.Material type = block.getType();
+            if (!type.isSolid()) {
+                lava |= type == org.bukkit.Material.LAVA;
+                water |= type == org.bukkit.Material.WATER;
+                continue;
+            }
+            // Look past a tree canopy for the ground below it.
+            if (isRejectedLeaves(settings, type)) {
+                leaves = true;
                 continue;
             }
             Block above = block.getRelative(BlockFace.UP);
@@ -662,11 +770,19 @@ public final class LocationFinder {
                     if (surface != null) {
                         return surface;
                     }
+                    lava |= above.getType() == org.bukkit.Material.LAVA;
+                    water |= above.getType() != org.bukkit.Material.LAVA;
                     continue;
                 }
                 return new Location(world, x + 0.5, block.getY() + 1.0, z + 0.5);
             }
+            noHeadroom = true;
         }
+        onEmpty.accept(lava ? UnsafeLocationCause.LAVA
+                : water ? UnsafeLocationCause.LIQUID
+                : leaves ? UnsafeLocationCause.TREE_CANOPY
+                : noHeadroom ? UnsafeLocationCause.NO_HEADROOM
+                : UnsafeLocationCause.NO_GROUND);
         return null;
     }
 
@@ -685,8 +801,13 @@ public final class LocationFinder {
         return Math.max(minY, startY - resolveSurfaceScanDepth(world, settings));
     }
 
+    private static boolean isRejectedLeaves(RandomTeleportSettings settings, org.bukkit.Material type) {
+        return settings != null && settings.getSafetySettings() != null
+                && settings.getSafetySettings().isRejectedLeaves(type);
+    }
+
     private Location findSurfaceAboveLiquid(World world, int x, int z, int startY) {
-        int maxY = getWorldMaxHeight(world) - 1;
+        int maxY = world.getMaxHeight() - 1;
         int y = startY;
         while (y <= maxY) {
             Measurements.incBlockAccess();
@@ -766,6 +887,7 @@ public final class LocationFinder {
         int x = (chunkX << 4) + 8;
         int z = (chunkZ << 4) + 8;
         boolean wasChunkLoaded = world.isChunkLoaded(chunkX, chunkZ);
+        Consumer<UnsafeLocationCause> onEmpty = cause -> {};
 
         CompletableFuture<Location> future = new CompletableFuture<>();
 
@@ -780,7 +902,7 @@ public final class LocationFinder {
                         future.complete(null);
                         return;
                     }
-                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future));
+                    scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future, onEmpty, null));
                 }).exceptionally(ex -> {
                     future.completeExceptionally(ex);
                     return null;
@@ -788,30 +910,14 @@ public final class LocationFinder {
             } else {
                 scheduler.executeRegion(world, chunkX, chunkZ, () -> {
                     world.loadChunk(chunkX, chunkZ);
-                    handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future);
+                    handleCandidateResolution(world, x, z, chunkX, chunkZ, wasChunkLoaded, currentSettings, future, onEmpty, null);
                 });
             }
         } else {
-            scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, true, currentSettings, future));
+            scheduler.executeRegion(world, chunkX, chunkZ, () -> handleCandidateResolution(world, x, z, chunkX, chunkZ, true, currentSettings, future, onEmpty, null));
         }
 
         return future;
-    }
-
-    private static int getWorldMinHeight(World world) {
-        try {
-            return (int) World.class.getMethod("getMinHeight").invoke(world);
-        } catch (ReflectiveOperationException ignored) {
-            return 0;
-        }
-    }
-
-    private static int getWorldMaxHeight(World world) {
-        try {
-            return (int) World.class.getMethod("getMaxHeight").invoke(world);
-        } catch (ReflectiveOperationException ignored) {
-            return world.getMaxHeight();
-        }
     }
 
 
@@ -952,15 +1058,9 @@ public final class LocationFinder {
         }
     }
 
-    private void recordUnsafeCause(Location candidate, RandomTeleportSettings settings) {
+    private void recordUnsafeCause(UnsafeLocationCause cause) {
         UnsafeLocationMonitor monitor = this.unsafeMonitor;
-        if (monitor == null || !monitor.isEnabled()) {
-            return;
-        }
-        if (candidate == null) {
-            monitor.recordRejection(UnsafeLocationCause.NULL_CANDIDATE);
-        } else {
-            UnsafeLocationCause cause = validator.checkSafety(candidate, settings).orElse(UnsafeLocationCause.OTHER);
+        if (monitor != null) {
             monitor.recordRejection(cause);
         }
     }
@@ -998,12 +1098,40 @@ public final class LocationFinder {
         return Optional.empty();
     }
 
+    /** The configured search area around its centre. */
+    record ColumnBounds(int centerX, int centerZ, int min, int max) {
+
+        /**
+         * Whether a column next to a picked one is still inside the search area. Measured both as a
+         * square and as a circle, and never stricter than the pick itself, so it holds for any pattern.
+         */
+        boolean allows(int pickedX, int pickedZ, int x, int z) {
+            return within(square(x, z), square(pickedX, pickedZ))
+                    && within(circle(x, z), circle(pickedX, pickedZ));
+        }
+
+        private boolean within(double distance, double picked) {
+            return distance >= Math.min(min, picked) && distance <= Math.max(max, picked);
+        }
+
+        private double square(int x, int z) {
+            return Math.max(Math.abs(x - centerX), Math.abs(z - centerZ));
+        }
+
+        private double circle(int x, int z) {
+            return Math.hypot(x - centerX, z - centerZ);
+        }
+    }
+
     private static final class SearchContext {
         private final BiomeSearchSettings settings;
         private final long startTime;
         private int biomeRejections;
         private int chunkLoads;
         private SearchLimitType limitType = SearchLimitType.NONE;
+        /** Why the last candidate came back empty; candidates are generated one at a time. */
+        private volatile UnsafeLocationCause emptyCause;
+        private volatile ColumnBounds bounds;
         private final boolean rareSearch;
 
         private SearchContext(BiomeSearchSettings settings, boolean rareSearch) {

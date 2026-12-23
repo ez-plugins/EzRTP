@@ -21,6 +21,7 @@ public final class SafetySettings {
     private final boolean rejectLavaAboveInNether;
     private final boolean rejectWaterAboveInOverworld;
     private final boolean rejectWaterSurface;
+    private final boolean rejectLeaves;
 
     public SafetySettings(boolean placeDirtOnWater,
                           boolean rescueEnabled,
@@ -59,6 +60,20 @@ public final class SafetySettings {
                           boolean rejectLavaAboveInNether,
                           boolean rejectWaterAboveInOverworld,
                           boolean rejectWaterSurface) {
+        this(placeDirtOnWater, rescueEnabled, maxVerticalRescue, maxSurfaceScanDepth, maxSurfaceScanDepthNether, placeBlockMaterial, rejectLavaAboveInNether, rejectWaterAboveInOverworld, rejectWaterSurface, true);
+    }
+
+    public SafetySettings(boolean placeDirtOnWater,
+                          boolean rescueEnabled,
+                          int maxVerticalRescue,
+                          int maxSurfaceScanDepth,
+                          int maxSurfaceScanDepthNether,
+                          Material placeBlockMaterial,
+                          boolean rejectLavaAboveInNether,
+                          boolean rejectWaterAboveInOverworld,
+                          boolean rejectWaterSurface,
+                          boolean rejectLeaves) {
+        this.rejectLeaves = rejectLeaves;
         this.placeDirtOnWater = placeDirtOnWater;
         this.rescueEnabled = rescueEnabled;
         this.maxVerticalRescue = Math.max(1, maxVerticalRescue);
@@ -110,6 +125,11 @@ public final class SafetySettings {
     /** Whether destinations standing on top of water are refused. */
     public boolean isRejectWaterSurface() {
         return rejectWaterSurface;
+    }
+
+    /** Whether a player may not be put on this block because it is part of a tree canopy. */
+    public boolean isRejectedLeaves(Material ground) {
+        return rejectLeaves && ground != null && ground.name().contains("LEAVES");
     }
 
     public static SafetySettings defaults() {
@@ -166,6 +186,8 @@ public final class SafetySettings {
         boolean rejectLava = section.getBoolean("reject-liquid-above-nether", defaults.isRejectLavaAboveInNether());
         boolean rejectWater = section.getBoolean("reject-liquid-above-overworld", defaults.isRejectWaterAboveInOverworld());
 
-        return new SafetySettings(placeDirt, rescue, maxVertical, maxSurfaceScanDepth, maxSurfaceScanDepthNether, material, rejectLava, rejectWater, rejectSurface);
+        boolean rejectLeavesSurface = section.getBoolean("reject-leaves", defaults.rejectLeaves);
+
+        return new SafetySettings(placeDirt, rescue, maxVertical, maxSurfaceScanDepth, maxSurfaceScanDepthNether, material, rejectLava, rejectWater, rejectSurface, rejectLeavesSurface);
     }
 }

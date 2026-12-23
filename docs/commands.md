@@ -59,9 +59,9 @@ This centers RTP around the specified WorldGuard region and can apply per-region
 
 - Reload config: `/rtp reload`
 - Force player RTP: `/forcertp Steve world`
-- Stats: `/rtp stats`
+- Stats: `/rtp stats` (includes how full the destination pool is and how often it is used)
 - Biome stats: `/rtp stats biomes`
-- Heatmap map item: `/rtp heatmap`
+- Heatmap map item: `/rtp heatmap` (shows teleports since the last restart, plus `/rtp fake` points)
 - Heatmap map + claim overlay: `/rtp heatmap claims-overlay`
 - Save heatmap image: `/rtp heatmap save`
 - Save heatmap with claim overlay: `/rtp heatmap save claims-overlay`

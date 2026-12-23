@@ -6,6 +6,7 @@ public enum Material implements Keyed {
     GRAY_STAINED_GLASS_PANE,
     GRASS_BLOCK,
     DIRT,
+    JUNGLE_LEAVES,
     NETHERRACK,
     END_STONE,
     ENDER_PEARL,
@@ -13,6 +14,7 @@ public enum Material implements Keyed {
     AIR,
     STONE,
     WATER,
+    LAVA,
     BUBBLE_COLUMN;
 
     public static Material matchMaterial(String name) {
@@ -27,7 +29,7 @@ public enum Material implements Keyed {
     }
 
     public boolean isSolid() {
-        return this != AIR && this != WATER && this != BUBBLE_COLUMN;
+        return this != AIR && this != WATER && this != LAVA && this != BUBBLE_COLUMN;
     }
 
     /**
