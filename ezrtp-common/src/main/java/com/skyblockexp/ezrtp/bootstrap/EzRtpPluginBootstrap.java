@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.bootstrap;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.EzRtpPlugin;
 import com.skyblockexp.ezrtp.bootstrap.component.ConfigurationService;
 import com.skyblockexp.ezrtp.bootstrap.component.EconomyCoordinator;
@@ -305,8 +306,7 @@ public final class EzRtpPluginBootstrap {
 
             // Log memory safety status
             if (chunkySettings.isMemorySafetyEnabled()) {
-                Runtime runtime = Runtime.getRuntime();
-                long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+                long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
                 plugin.getLogger().info(String.format("Chunky: memory safety enabled (%dMB free, threshold %dMB)",
                     freeMemoryMb, chunkySettings.getMinFreeMemoryMb()));
             }

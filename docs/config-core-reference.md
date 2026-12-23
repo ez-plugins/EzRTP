@@ -64,6 +64,7 @@ This file documents `config.yml` and `force-rtp.yml`.
 
 - `chunk-loading.use-paper-async-api` (`auto-detect|always|never`)
 - `chunk-loading.only-generated-chunks`
+- `chunk-loading.destination-pool.*`
 - `chunk-loading.legacy-throttle.enabled`
 - `chunk-loading.legacy-throttle.interval-ticks`
 - `chunk-loading.legacy-throttle.max-chunks-per-tick`

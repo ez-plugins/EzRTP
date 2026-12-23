@@ -141,6 +141,7 @@ find solid footing before confirming the destination.
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
+| `safety.reject-leaves` | `true` | Never land a player on leaves; the search looks for ground below the canopy. |
 | `safety.recovery.enabled` | `true` | Enables vertical scanning to find a safe Y level. |
 | `safety.recovery.max-vertical-adjust` | `6` | Maximum blocks to move up or down during surface recovery. |
 | `safety.recovery.max-surface-scan-depth` | `20` | How far below the candidate to scan for a footing block in normal worlds. Keep this small for performance. |
@@ -178,6 +179,15 @@ the async API is used automatically for the best performance.
 | Key | Default | Description |
 | :--- | :--- | :--- |
 | `chunk-loading.only-generated-chunks` | `false` | Search only chunks that already exist, so RTP never generates terrain. Pregenerate the RTP radius first, otherwise searches fail often. |
+| `chunk-loading.destination-pool.enabled` | `true` in new installs | Search destinations ahead of time so `/rtp` does not wait. Not used for biome-filtered searches. Nothing is searched while no players are online. A `rtp.yml` without this key leaves it off. Turn it off on servers with 2 GB of heap or less, on Folia (untested), and where chunks load on the main thread without pregeneration. |
+| `chunk-loading.destination-pool.size` | `5` | Ready destinations per world and set of search rules (1-64), or `auto`. |
+| `chunk-loading.destination-pool.auto.min` | `5` | Smallest size with `size: auto`. |
+| `chunk-loading.destination-pool.auto.players-per-extra` | `2` | One more destination for every this many online players. |
+| `chunk-loading.destination-pool.auto.max` | `20` | Largest size with `size: auto` (up to 64). |
+| `chunk-loading.destination-pool.refill-interval-ticks` | `20` | At most one background search is started per interval. |
+| `chunk-loading.destination-pool.max-age-seconds` | `600` | Older destinations are discarded. |
+| `chunk-loading.destination-pool.keep-chunks-loaded` | `true` | Holds a chunk ticket per destination, which uses some memory. |
+| `chunk-loading.destination-pool.min-free-memory-mb` | `512` | The pool is not refilled below this much free memory. |
 | `chunk-loading.use-paper-async-api` | `auto-detect` | `auto-detect` uses Paper's async chunk API when available. `always` forces it. `never` falls back to the legacy throttle on all platforms. |
 | `legacy-throttle.enabled` | `true` | Enables the tick-based throttle used on Spigot/Bukkit or older Paper. |
 | `legacy-throttle.interval-ticks` | `10` | Ticks between chunk load batches. |

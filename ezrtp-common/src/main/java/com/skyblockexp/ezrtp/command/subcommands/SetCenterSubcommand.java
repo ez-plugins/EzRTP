@@ -53,6 +53,11 @@ public class SetCenterSubcommand extends Subcommand {
             return true;
         }
 
+        if (plugin.getServer().getWorld(targetWorld) == null) {
+            sender.sendMessage(String.format("§cThere is no world named '%s'.", targetWorld));
+            return true;
+        }
+
         try {
             int x = Integer.parseInt(args[xIndex]);
             int z = Integer.parseInt(args[xIndex + 1]);

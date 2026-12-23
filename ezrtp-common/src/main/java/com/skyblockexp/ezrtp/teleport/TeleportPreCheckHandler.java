@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 import com.skyblockexp.ezrtp.message.MessageKey;
 import com.skyblockexp.ezrtp.message.MessageProvider;
@@ -36,7 +37,7 @@ public final class TeleportPreCheckHandler {
      */
     public boolean checkMemorySafety(Player player, Consumer<Boolean> callback) {
         Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         long totalMemoryMb = runtime.totalMemory() / (1024L * 1024L);
         if (freeMemoryMb < 128) { // Less than 128MB free memory
             com.skyblockexp.ezrtp.util.MessageUtil.send(player, messageProvider.format(MessageKey.TELEPORTING, player));

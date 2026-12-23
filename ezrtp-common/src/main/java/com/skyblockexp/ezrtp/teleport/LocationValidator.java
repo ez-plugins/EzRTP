@@ -69,11 +69,11 @@ public final class LocationValidator {
         int minY =
                 currentSettings.getMinY() != null
                         ? currentSettings.getMinY()
-                        : getWorldMinHeight(location.getWorld());
+                        : com.skyblockexp.ezrtp.util.compat.WorldHeightCompat.minHeight(location.getWorld());
         int maxY =
                 currentSettings.getMaxY() != null
                         ? currentSettings.getMaxY()
-                        : getWorldMaxHeight(location.getWorld());
+                        : location.getWorld().getMaxHeight();
 
         if (y < minY || y > maxY) {
             debugReject(
@@ -119,6 +119,12 @@ public final class LocationValidator {
         if (isRejectedWaterSurface(typeBelow, currentSettings)) {
             debugReject(currentSettings, location, "Water surface landing disabled: " + typeBelow);
             return Optional.of(UnsafeLocationCause.LIQUID_SURFACE);
+        }
+
+        if (currentSettings.getSafetySettings() != null
+                && currentSettings.getSafetySettings().isRejectedLeaves(typeBelow)) {
+            debugReject(currentSettings, location, "Leaves below: " + typeBelow);
+            return Optional.of(UnsafeLocationCause.TREE_CANOPY);
         }
 
         boolean waterSurface = typeBelow == Material.WATER && !destination.isLiquid();
@@ -197,22 +203,6 @@ public final class LocationValidator {
     private void debugReject(RandomTeleportSettings settings, Location loc, String reason) {
         if (settings != null && settings.isDebugRejectionLoggingEnabled()) {
             plugin.getLogger().info("RTP rejected " + loc + ": " + reason);
-        }
-    }
-
-    private static int getWorldMinHeight(World world) {
-        try {
-            return (int) World.class.getMethod("getMinHeight").invoke(world);
-        } catch (ReflectiveOperationException ignored) {
-            return 0;
-        }
-    }
-
-    private static int getWorldMaxHeight(World world) {
-        try {
-            return (int) World.class.getMethod("getMaxHeight").invoke(world);
-        } catch (ReflectiveOperationException ignored) {
-            return world.getMaxHeight();
         }
     }
 }

@@ -54,7 +54,12 @@ class LocationFinderGeneratedChunksTest {
             RandomTeleportSettings.fromConfiguration(configuration, Logger.getLogger("test"));
         assertTrue(settings.getChunkLoadingSettings().isOnlyGeneratedChunks());
 
+        com.skyblockexp.ezrtp.unsafe.UnsafeLocationMonitor monitor =
+            mock(com.skyblockexp.ezrtp.unsafe.UnsafeLocationMonitor.class);
+        finder.setUnsafeLocationMonitor(monitor);
         assertFalse(finder.findSafeLocationAsync(world, settings).join().location().isPresent());
+        verify(monitor, org.mockito.Mockito.times(3))
+            .recordRejection(com.skyblockexp.ezrtp.unsafe.UnsafeLocationCause.NOT_GENERATED);
         verify(queue, never()).requestChunkLoad(any(), anyInt(), anyInt());
         verify(world, never()).loadChunk(anyInt(), anyInt());
 
@@ -66,5 +71,41 @@ class LocationFinderGeneratedChunksTest {
         assertFalse(finder.findSafeLocationAsync(world, settings).join().location().isPresent());
         verify(queue, org.mockito.Mockito.times(3 * 8)).requestExistingChunkLoad(any(), anyInt(), anyInt());
         verify(queue, never()).requestChunkLoad(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void cachedBiomeLocationIsLoadedBeforeItIsChecked() {
+        World world = mock(World.class);
+        ChunkLoadQueue queue = mock(ChunkLoadQueue.class);
+        java.util.concurrent.CompletableFuture<org.bukkit.Chunk> load =
+            new java.util.concurrent.CompletableFuture<>();
+        when(queue.requestChunkLoad(world, 10, 10)).thenReturn(load);
+        PlatformScheduler scheduler = mock(PlatformScheduler.class);
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(3)).run();
+            return null;
+        }).when(scheduler).executeRegion(any(), anyInt(), anyInt(), any());
+        PlatformRuntime runtime = mock(PlatformRuntime.class);
+        when(runtime.scheduler()).thenReturn(scheduler);
+        BiomeLocationCache cache = mock(BiomeLocationCache.class);
+        when(cache.isEnabled()).thenReturn(true);
+        org.bukkit.Location cached = new org.bukkit.Location(world, 160, 70, 160);
+        when(cache.get(any(), any(), any())).thenReturn(cached);
+        LocationValidator validator = mock(LocationValidator.class);
+        when(validator.isSafe(any(), any())).thenReturn(true);
+        LocationFinder finder = new LocationFinder(mock(JavaPlugin.class), mock(RtpStatistics.class),
+            cache, mock(com.skyblockexp.ezrtp.teleport.biome.RareBiomeRegistry.class),
+            queue, validator, mock(BiomeSearchStrategy.class), runtime, null, null);
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("biomes.include", java.util.List.of("PLAINS"));
+        RandomTeleportSettings settings =
+            RandomTeleportSettings.fromConfiguration(configuration, Logger.getLogger("test"));
+
+        java.util.concurrent.CompletableFuture<SearchResult> result =
+            finder.findSafeLocationAsync(world, settings);
+
+        verify(validator, never()).isSafe(any(), any());
+        load.complete(mock(org.bukkit.Chunk.class));
+        assertTrue(result.join().cacheHit());
     }
 }

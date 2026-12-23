@@ -14,9 +14,8 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.stream.Collectors;
 
 /**
- * Stores short-lived simulated heatmap points that are injected via 
- * administrative commands. The data never hits disk and is only meant 
- * to help visualize distribution patterns when running diagnostics.
+ * A bounded, in-memory set of heatmap points per world. Used for the points injected by
+ * {@code /rtp fake} and, in a separate instance, for real teleport destinations.
  */
 public final class HeatmapSimulationStore {
 
@@ -64,8 +63,8 @@ public final class HeatmapSimulationStore {
             buffer.addLast(sample);
         }
         // Trim oldest entries to stay within per-world capacity.
-        // ConcurrentLinkedDeque.size() is O(n); we accept this since addSamples is
-        // an infrequent admin operation, not a hot teleport path.
+        // ConcurrentLinkedDeque.size() is O(n); at this capacity that is small next to
+        // the cost of a teleport.
         while (buffer.size() > perWorldCapacity) {
             buffer.pollFirst();
         }

@@ -285,7 +285,9 @@ public class FakeSubcommand extends Subcommand {
             MessageUtil.send(sender, "<red>Claim-based simulation requires a player context.</red>");
             return;
         }
-        if (!TeamsAPI.isAvailable() || !TeamsAPI.isClaimAvailable()) {
+        // TeamsAPI is optional: check for the plugin before touching any of its classes.
+        if (!plugin.getServer().getPluginManager().isPluginEnabled("TeamsAPI")
+                || !TeamsAPI.isAvailable() || !TeamsAPI.isClaimAvailable()) {
             MessageUtil.send(sender, "<red>TeamsAPI claim service is unavailable.</red>");
             return;
         }
@@ -371,7 +373,8 @@ public class FakeSubcommand extends Subcommand {
             Location spawn = world.getSpawnLocation();
             return spawn != null ? spawn.getY() : 64.0D;
         }
-        if (settings.getMaxY() != null) {
+        // min-y and max-y are independent; either may be unset.
+        if (settings.getMinY() != null && settings.getMaxY() != null) {
             return (settings.getMinY() + settings.getMaxY()) / 2.0D;
         }
         if (settings.getMinY() != null) {

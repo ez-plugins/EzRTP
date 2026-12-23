@@ -1,5 +1,6 @@
 package com.skyblockexp.ezrtp.teleport;
 
+import com.skyblockexp.ezrtp.util.HeapHeadroom;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 // ChunkyAPI is optional; accept a runtime reference without compile-time dependency
@@ -226,8 +227,7 @@ public final class ChunkyWarmupCoordinator {
         if (!memorySafetyEnabled) {
             return true;
         }
-        Runtime runtime = Runtime.getRuntime();
-        long freeMemoryMb = (runtime.freeMemory() + (runtime.maxMemory() - runtime.totalMemory())) / (1024L * 1024L);
+        long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         return freeMemoryMb >= minFreeMemoryMb;
     }
 

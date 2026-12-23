@@ -49,6 +49,7 @@ public final class TeleportExecutor {
     private final LocationFinder locationFinder;
     private final Set<UUID> activeTeleportAttempts = ConcurrentHashMap.newKeySet();
     private volatile PerformanceMonitor performanceMonitor;
+    private volatile DestinationPool destinationPool;
 
     public TeleportExecutor(org.bukkit.plugin.java.JavaPlugin plugin,
                             PlatformScheduler scheduler,
@@ -175,6 +176,21 @@ public final class TeleportExecutor {
         activeTeleportAttempts.remove(playerId);
     }
 
+    /** Uses a ready destination when the pool has one, otherwise searches now. */
+    private CompletableFuture<SearchResult> findDestination(World world, RandomTeleportSettings settings) {
+        DestinationPool pool = destinationPool;
+        if (pool == null || !pool.serves(settings)) {
+            return locationFinder.findSafeLocationAsync(world, settings);
+        }
+        return pool.take(world, settings).thenCompose(ready -> ready.isPresent()
+                ? CompletableFuture.completedFuture(new SearchResult(ready, false, false))
+                : locationFinder.findSafeLocationAsync(world, settings));
+    }
+
+    public void setDestinationPool(DestinationPool destinationPool) {
+        this.destinationPool = destinationPool;
+    }
+
     private void performTeleport(Player player,
                                  RandomTeleportSettings teleportSettings,
                                  TeleportReason reason,
@@ -203,7 +219,7 @@ public final class TeleportExecutor {
         }
 
         long startTime = System.currentTimeMillis();
-        CompletableFuture<SearchResult> locationSearchFuture = locationFinder.findSafeLocationAsync(world, effectiveSettings);
+        CompletableFuture<SearchResult> locationSearchFuture = findDestination(world, effectiveSettings);
         boolean rareSearch = locationFinder.isRareSearch(effectiveSettings);
         long searchTimeoutMillis = resolveSearchTimeoutMillis(effectiveSettings, rareSearch);
         CompletableFuture<SearchResult> completionFuture = locationSearchFuture;
@@ -354,5 +370,9 @@ public final class TeleportExecutor {
     public void shutdown() {
         countdownManager.shutdown();
         queueManager.shutdown();
+    }
+
+    com.skyblockexp.ezrtp.teleport.heatmap.HeatmapSimulationStore getTeleportHistory() {
+        return resultHandler.getTeleportHistory();
     }
 }

@@ -12,10 +12,10 @@ import com.skyblockexp.ezrtp.config.safety.MetricsSettings;
 class UnsafeLocationSettingsTest {
 
     @Test
-    void testDefaultsHaveMonitoringDisabled() {
+    void testDefaultsHaveMonitoringEnabled() {
         UnsafeLocationSettings settings = UnsafeLocationSettings.defaults();
 
-        assertFalse(settings.getMonitoring().isEnabled());
+        assertTrue(settings.getMonitoring().isEnabled());
     }
 
     @Test
@@ -49,7 +49,7 @@ class UnsafeLocationSettingsTest {
     void testFromConfigurationNullReturnsDefaults() {
         UnsafeLocationSettings settings = UnsafeLocationSettings.fromConfiguration(null);
 
-        assertFalse(settings.getMonitoring().isEnabled());
+        assertTrue(settings.getMonitoring().isEnabled());
         assertTrue(settings.getCauses().isTrack());
     }
 
@@ -59,7 +59,7 @@ class UnsafeLocationSettingsTest {
 
         UnsafeLocationSettings settings = UnsafeLocationSettings.fromConfiguration(root);
 
-        assertFalse(settings.getMonitoring().isEnabled());
+        assertTrue(settings.getMonitoring().isEnabled());
     }
 
     @Test
@@ -117,5 +117,14 @@ class UnsafeLocationSettingsTest {
                 UnsafeLocationSettings.fromConfiguration(root).getCauses();
 
         assertFalse(causes.isTrack());
+    }
+
+    @Test
+    void monitoringCanStillBeTurnedOff() {
+        org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
+        yaml.set("unsafe-location-monitoring.monitoring.enabled", false);
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                UnsafeLocationSettings.fromConfiguration(yaml).getMonitoring().isEnabled());
     }
 }

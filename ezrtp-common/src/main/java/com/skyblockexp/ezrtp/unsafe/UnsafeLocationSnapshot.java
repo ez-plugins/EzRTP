@@ -137,6 +137,12 @@ public final class UnsafeLocationSnapshot {
                         "Unsafe block rejections high: review unsafe-blocks list in rtp.yml.");
                 case OUT_OF_BOUNDS -> recs.add(
                         "Many out-of-bounds rejections: consider expanding teleport radius or adjusting Y limits.");
+                case NO_GROUND, NO_HEADROOM -> recs.add(
+                        "Often no place to stand: consider raising safety.recovery.max-surface-scan-depth.");
+                case TREE_CANOPY -> recs.add(
+                        "Many tree canopy rejections: safety.reject-leaves controls landing on leaves.");
+                case NOT_GENERATED -> recs.add(
+                        "Many ungenerated chunks: pregenerate the radius or turn off only-generated-chunks.");
                 case NULL_CANDIDATE -> recs.add(
                         "Frequent null candidate rejections: check world height and radius configuration.");
                 default -> {
