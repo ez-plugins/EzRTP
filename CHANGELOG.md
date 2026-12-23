@@ -10,13 +10,53 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ## [Unreleased]
 
+---
+
+## [3.7.0] - 2026-12-23
+
+**Updating from 3.6.1:** tree-top rejection (`safety.reject-leaves`) is on for existing configs too.
+The destination pool and unsafe-location monitoring keep your current settings; to turn the pool
+on, add `chunk-loading.destination-pool` to `rtp.yml`.
+
 ### Added
+
+- Destination pool (`chunk-loading.destination-pool`): on in newly generated `rtp.yml`
+  files; existing files are not changed and stay off until the key is added. Safe
+  destinations are searched ahead of time and validated again when used, so `/rtp`
+  does not wait for a search. `size: auto` scales the pool with the online player count.
 
 ### Changed
 
+- Unsafe location statistics name why no spot was found (no solid ground, no headroom, tree
+  canopy, liquid, lava, void or ungenerated chunk) instead of "Null Candidate".
+- Unsafe location monitoring is on by default, so rejection causes are counted and reach bStats.
+  Existing `unsafe-location-monitoring.yml` files keep their own setting.
+
 ### Fixed
 
-### Removed
+- With biome filters, every other `/rtp` could send a player back to the previous
+  destination, or to another player's. Used destinations are no longer cached. Searches that
+  were answered this way now do a real search.
+- Players are no longer landed on tree tops (`safety.reject-leaves`, on by default,
+  also for existing configs). Under a canopy, other spots in the same chunk are tried first, so
+  forest searches load fewer extra chunks.
+- The `claims-overlay` heatmap argument now draws claims when `claims-overlay.enabled` is off.
+- `/rtp setcenter` rejects world names that do not exist.
+- `/rtp stats` shows how full the destination pool is and how often it is used.
+- `/rtp heatmap` now shows where players were teleported, with or without biome filters,
+  plus `/rtp fake` points. Before, it showed cached biome locations, including ones nobody
+  was sent to. Teleports are kept in memory until a restart. `/rtp heatmap <biome>` shows
+  the teleports into that biome.
+- `/rtp fake` no longer fails when `max-y` is set without `min-y`.
+- `/rtp heatmap` with claim overlays and `/rtp fake <amount> claims` no longer fail when
+  TeamsAPI is not installed.
+- A cached biome location in an unloaded chunk is now loaded through the chunk queue before
+  it is checked, instead of on the main thread.
+- Removed a chunk check after every teleport that looked at the arrival chunk and never
+  unloaded anything.
+- Memory safety checks no longer count not-yet-collected young-generation memory as used,
+  which could cancel or weaken teleports on servers that still had room. They also take
+  into account how far recent garbage collections could shrink the heap.
 
 ---
 
