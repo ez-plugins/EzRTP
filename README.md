@@ -145,6 +145,33 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 
 Tip: Add bypass nodes to `rtp-limits.bypass-permissions` in `limits.yml` (or `config.yml` in some deployments) to grant global bypass behavior.
 
+### Nether and End menu buttons
+
+The default `gui.yml` requires `ezrtp.gui.nether` and `ezrtp.gui.end` for the Nether
+and The End buttons. Only operators have these unless you grant them, and a button a
+player has no permission for is hidden from the menu.
+
+To give players access, either grant the permissions with your permissions plugin
+(LuckPerms shown):
+
+```text
+/lp group default permission set ezrtp.gui.nether true
+/lp group default permission set ezrtp.gui.end true
+```
+
+or remove the requirement in `gui.yml` and run `/rtp reload`:
+
+```yml
+worlds:
+  nether:
+    permission: ""   # was "ezrtp.gui.nether"
+  end:
+    permission: ""   # was "ezrtp.gui.end"
+```
+
+Each button's `settings.world` must match a world on your server (defaults:
+`world_nether` and `world_the_end`).
+
 ### Configuration-defined/bypass examples
 
 Some permission nodes are configurable in YAML files (for example GUI destination permissions and cooldown/limit bypass permissions in `limits.yml`).
