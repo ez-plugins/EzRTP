@@ -1,6 +1,46 @@
 # RTP benchmark results and EzRTP optimization notes
 
-## Setup
+## Current build (the chart in the listings)
+
+EzRTP 3.7.0 with `ezrtp-paper`, built before the version number was raised from
+3.6.1. Paper 1.21.11 build 133, seed `12345`, fresh world per run. The three 10-player
+runs for LeafRTP, BetterRTP and EzRTP with `size: auto` were repeated because the
+machine stalled during the first attempt. Every teleport time is in
+[results/](results/); [README.md](README.md) says how to reproduce them.
+
+![RTP speed compared with other plugins](../../docs/images/rtp-benchmark.png)
+
+One player, 20 teleports (ms):
+
+| Plugin                  | Success | Median | p90  | Max  |
+|-------------------------|---------|--------|------|------|
+| EzRTP, default          | 20/20   | 61     | 91   | 125  |
+| EzRTP, pool `size: auto`| 20/20   | 63     | 96   | 103  |
+| LeafRTP                 | 20/20   | 122    | 152  | 214  |
+| BetterRTP               | 20/20   | 652    | 942  | 1319 |
+| EzRTP, pool off         | 20/20   | 682    | 803  | 1022 |
+| Simple RTP              | 20/20   | 2445   | 2845 | 3609 |
+
+Ten players at once, 80 teleports (ms, successful teleports only):
+
+| Plugin                  | Success | Median | p90   | Max   |
+|-------------------------|---------|--------|-------|-------|
+| EzRTP, pool `size: auto`| 80/80   | 84     | 111   | 165   |
+| EzRTP, default          | 80/80   | 211    | 2928  | 3540  |
+| LeafRTP                 | 72/80   | 233    | 11212 | 46433 |
+| BetterRTP               | 80/80   | 1675   | 6121  | 33126 |
+| EzRTP, pool off         | 80/80   | 3385   | 5276  | 5985  |
+| Simple RTP              | 69/80   | 16451  | 18638 | 19857 |
+
+The default pool holds 5 destinations, so in a burst of 10 about half the players
+wait for a search. `size: auto` holds 10 with 10 players online.
+
+## Earlier runs
+
+Kept as history of how the numbers changed. They were measured on older builds,
+so do not compare them with the current results above.
+
+### Setup
 
 - Paper 1.21.11 build 133, seed `12345`, fresh world per plugin, one machine.
 - One headless bot, 20 sequential teleports, 30 s settle time before the first.
@@ -10,7 +50,7 @@
   countdown add-ons, run as `/rtp world=world`. BetterRTP 3.6.8. Simple RTP
   1.0.10.
 
-## Results (ms from command to teleport)
+### Results (ms from command to teleport)
 
 | Plugin     | Success | Median | Mean | p90  | Max  | First |
 |------------|---------|--------|------|------|------|-------|
@@ -26,7 +66,7 @@ The test does not separate the plugins on stability: none failed a teleport.
 It does not cover concurrent players, the Nether or End, biome filters, claim
 plugins, Spigot or Folia.
 
-## Destination pool (item 1 below, now built)
+### Destination pool (item 1 below, now built)
 
 Same setup, both runs on the build that adds `chunk-loading.destination-pool`
 (off by default). Times in ms.
@@ -40,7 +80,7 @@ This is the best case: one player teleporting every few seconds, so the pool of
 5 never ran dry. When more players teleport at once than the pool holds, the
 rest search as before. Concurrent players and Folia are not tested.
 
-## Burst test: 10 players at once
+### Burst test: 10 players at once
 
 `burst.js`: 10 bots send `/rtp` at the same moment, 8 rounds (80 teleports),
 15 s idle before each round. EzRTP only. "Auto, 1 per player" is `size: auto`
@@ -75,7 +115,7 @@ gives 3.
   separately.
 - One run per setting. MSPT stayed low on average in every run.
 
-### 2 GB after the memory check fix
+#### 2 GB after the memory check fix
 
 The checks now count the eden space as available (`HeapHeadroom`).
 
@@ -101,7 +141,7 @@ happened in one of three runs with them. Turning them off makes teleports
 roughly eight to nine times slower at the median, so the default stays `true`.
 GC logging was not captured in these runs.
 
-### Cause and fix
+#### Cause and fix
 
 A reproduction with GC logging showed the heap filling with garbage within a
 second, then a full collection taking it from 2048 MB to 585 MB. EzRTP read the
@@ -120,7 +160,7 @@ After the fix, pool `size: auto`:
 No teleport was cancelled. The pool still adds memory pressure: full
 collections (about 0.3 s pauses) occurred only with it on.
 
-## All plugins rerun, one player and ten players
+### All plugins rerun, one player and ten players
 
 Same server, seed and settings as above, fresh world per run, 30 s settle time
 for the single-player runs, 4 GB heap for the ten-player runs. EzRTP is the
@@ -165,41 +205,6 @@ Reading these numbers:
   players online the pool holds ten destinations, exactly one burst.
 - Differences of the size seen between earlier runs (BetterRTP's single-player
   median was 445 ms before and 227 ms now) are noise.
-
-## Current build (the chart in the listings)
-
-EzRTP 3.7.0 with `ezrtp-paper`, built before the version number was raised from
-3.6.1. Same server, seed and settings, fresh world per run. The three 10-player
-runs for LeafRTP, BetterRTP and EzRTP with `size: auto` were repeated because the
-machine stalled during the first attempt. Every teleport time is in
-[results/](results/); [README.md](README.md) says how to reproduce them.
-
-![RTP speed compared with other plugins](../../docs/images/rtp-benchmark.png)
-
-One player, 20 teleports (ms):
-
-| Plugin                  | Success | Median | p90  | Max  |
-|-------------------------|---------|--------|------|------|
-| EzRTP, default          | 20/20   | 61     | 91   | 125  |
-| EzRTP, pool `size: auto`| 20/20   | 63     | 96   | 103  |
-| LeafRTP                 | 20/20   | 122    | 152  | 214  |
-| BetterRTP               | 20/20   | 652    | 942  | 1319 |
-| EzRTP, pool off         | 20/20   | 682    | 803  | 1022 |
-| Simple RTP              | 20/20   | 2445   | 2845 | 3609 |
-
-Ten players at once, 80 teleports (ms, successful teleports only):
-
-| Plugin                  | Success | Median | p90   | Max   |
-|-------------------------|---------|--------|-------|-------|
-| EzRTP, pool `size: auto`| 80/80   | 84     | 111   | 165   |
-| EzRTP, default          | 80/80   | 211    | 2928  | 3540  |
-| LeafRTP                 | 72/80   | 233    | 11212 | 46433 |
-| BetterRTP               | 80/80   | 1675   | 6121  | 33126 |
-| EzRTP, pool off         | 80/80   | 3385   | 5276  | 5985  |
-| Simple RTP              | 69/80   | 16451  | 18638 | 19857 |
-
-The default pool holds 5 destinations, so in a burst of 10 about half the players
-wait for a search. `size: auto` holds 10 with 10 players online.
 
 ## Optimizations, in order of expected value
 
