@@ -20,7 +20,7 @@ public class MySqlRtpUsageStorage implements RtpUsageStorage {
 
     private void setupTables() {
         try (Connection conn = getConnection(); Statement st = conn.createStatement()) {
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS ezrtp_usage (player VARCHAR(36), world VARCHAR(64), period VARCHAR(16), lastRtp BIGINT, usage INT, PRIMARY KEY(player, world, period))");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS ezrtp_usage (player VARCHAR(36), world VARCHAR(64), period VARCHAR(16), lastRtp BIGINT, `usage` INT, PRIMARY KEY(player, world, period))");
         } catch (SQLException e) {
             Bukkit.getLogger().warning("[EzRTP] Failed to setup MySQL tables: " + e.getMessage());
         }
@@ -42,7 +42,7 @@ public class MySqlRtpUsageStorage implements RtpUsageStorage {
 
     @Override
     public void setLastRtpTime(UUID player, String world, long time) {
-        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("INSERT INTO ezrtp_usage (player, world, period, lastRtp, usage) VALUES (?, ?, 'global', ?, 0) ON DUPLICATE KEY UPDATE lastRtp=?")) {
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("INSERT INTO ezrtp_usage (player, world, period, lastRtp, `usage`) VALUES (?, ?, 'global', ?, 0) ON DUPLICATE KEY UPDATE lastRtp=?")) {
             ps.setString(1, player.toString());
             ps.setString(2, world);
             ps.setLong(3, time);
@@ -55,7 +55,7 @@ public class MySqlRtpUsageStorage implements RtpUsageStorage {
 
     @Override
     public int getUsageCount(UUID player, String world, String period) {
-        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("SELECT usage FROM ezrtp_usage WHERE player=? AND world=? AND period=?")) {
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("SELECT `usage` FROM ezrtp_usage WHERE player=? AND world=? AND period=?")) {
             ps.setString(1, player.toString());
             ps.setString(2, world);
             ps.setString(3, period);
@@ -70,7 +70,7 @@ public class MySqlRtpUsageStorage implements RtpUsageStorage {
 
     @Override
     public void incrementUsage(UUID player, String world, String period) {
-        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("INSERT INTO ezrtp_usage (player, world, period, lastRtp, usage) VALUES (?, ?, ?, 0, 1) ON DUPLICATE KEY UPDATE usage=usage+1")) {
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement("INSERT INTO ezrtp_usage (player, world, period, lastRtp, `usage`) VALUES (?, ?, ?, 0, 1) ON DUPLICATE KEY UPDATE `usage`=`usage`+1")) {
             ps.setString(1, player.toString());
             ps.setString(2, world);
             ps.setString(3, period);
@@ -84,13 +84,13 @@ public class MySqlRtpUsageStorage implements RtpUsageStorage {
     public void resetUsage(UUID player, String world, String period) {
         String sql;
         if (player == null && world == null) {
-            sql = "UPDATE ezrtp_usage SET usage=0 WHERE period=?";
+            sql = "UPDATE ezrtp_usage SET `usage`=0 WHERE period=?";
         } else if (player != null && world == null) {
-            sql = "UPDATE ezrtp_usage SET usage=0 WHERE player=? AND period=?";
+            sql = "UPDATE ezrtp_usage SET `usage`=0 WHERE player=? AND period=?";
         } else if (player == null && world != null) {
-            sql = "UPDATE ezrtp_usage SET usage=0 WHERE world=? AND period=?";
+            sql = "UPDATE ezrtp_usage SET `usage`=0 WHERE world=? AND period=?";
         } else {
-            sql = "UPDATE ezrtp_usage SET usage=0 WHERE player=? AND world=? AND period=?";
+            sql = "UPDATE ezrtp_usage SET `usage`=0 WHERE player=? AND world=? AND period=?";
         }
         try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             int idx = 1;

@@ -16,7 +16,7 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 
 - SpigotMC: https://www.spigotmc.org/resources/1-19-1-21-%E2%AC%85%EF%B8%8F-ezrtp-%E2%9E%A1%EF%B8%8F-highly-configurable-rtp-plugin-for-minecraft-servers.129828/
 - Hangar: https://hangar.papermc.io/EzPlugins/EzRTP
- - GitHub (releases & docs): https://github.com/ez-plugins/EzRTP
+- GitHub (releases & docs): https://github.com/ez-plugins/EzRTP
 
 ---
 
@@ -137,11 +137,10 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 - `ezrtp.heatmap`: Generate heatmaps (default: ops)
 - `ezrtp.forcertp`: Force RTP for a player (default: ops)
 - `ezrtp.heatmap.fake`: Simulate teleports for testing (default: ops)
-- `ezrtp.queue.bypass`: Bypass teleport queue (default: false)
+- `ezrtp.queue.bypass`: Bypass teleport queue (default: ops)
 - `ezrtp.bypass.cooldown`: Bypass cooldowns (default: false)
 - `ezrtp.bypass.limit`: Bypass daily/weekly limits (default: false)
 - `ezrtp.gui.*`: Per-option GUI access (configure in `gui.yml`)
-- `ezrtp.admin`: Administrative UI/cache visibility and advanced actions (default: ops)
 
 Tip: Add bypass nodes to `rtp-limits.bypass-permissions` in `limits.yml` (or `config.yml` in some deployments) to grant global bypass behavior.
 

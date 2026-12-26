@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -106,7 +107,7 @@ public final class CountdownManager {
 
         // Movement cancellation check
         if (teleportSettings.isCancelOnMove() && teleportSettings.getCountdownSeconds() > 0) {
-            double movedDistanceSq = player.getLocation().distanceSquared(startLocation);
+            double movedDistanceSq = movedDistanceSquared(player.getLocation(), startLocation);
             double cancelDistanceSq = teleportSettings.getCancelDistance() * teleportSettings.getCancelDistance();
             double warnDistanceSq = teleportSettings.getWarnDistance() * teleportSettings.getWarnDistance();
             if (movedDistanceSq >= cancelDistanceSq) {
@@ -153,6 +154,13 @@ public final class CountdownManager {
         // Schedule next tick
         scheduler.executeGlobalDelayed(() ->
             runCountdown(player, teleportSettings, callback, seconds - 1, totalSeconds, onComplete, startLocation, warningSent), 20L);
+    }
+
+    /** Another world counts as infinitely far; Bukkit cannot measure across worlds. */
+    public static double movedDistanceSquared(Location current, Location start) {
+        return Objects.equals(current.getWorld(), start.getWorld())
+                ? current.distanceSquared(start)
+                : Double.MAX_VALUE;
     }
 
     private void updateCountdownBossBar(Player player, RandomTeleportSettings teleportSettings,

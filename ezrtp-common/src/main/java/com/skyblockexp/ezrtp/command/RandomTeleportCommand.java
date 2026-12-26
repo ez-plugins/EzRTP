@@ -17,6 +17,7 @@ import com.skyblockexp.ezrtp.teleport.RandomTeleportService;
 import com.skyblockexp.ezrtp.teleport.TeleportReason;
 import com.skyblockexp.ezrtp.teleport.heatmap.HeatmapSimulationStore;
 import com.skyblockexp.ezrtp.util.MessageUtil;
+import com.skyblockexp.ezrtp.util.PluginMessageHelper;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -169,7 +171,7 @@ public final class RandomTeleportCommand implements CommandExecutor, TabComplete
             MessageUtil.send(player, "<red>Teleport service is not available right now.</red>");
             return true;
         }
-        service.teleportPlayer(player, centerSettings, TeleportReason.COMMAND);
+        teleportWithinLimits(service, player, configuration, centerSettings, namedCenter.world());
         return true;
     }
 
@@ -216,7 +218,7 @@ public final class RandomTeleportCommand implements CommandExecutor, TabComplete
             MessageUtil.send(player, "<red>Teleport service is not available right now.</red>");
             return true;
         }
-        service.teleportPlayer(player, regionSettings, TeleportReason.COMMAND);
+        teleportWithinLimits(service, player, configuration, regionSettings, player.getWorld().getName());
         return true;
     }
 
@@ -280,23 +282,14 @@ public final class RandomTeleportCommand implements CommandExecutor, TabComplete
         }
 
         // --- RTP Cooldown & Usage Limit Logic ---
-        String world = player.getWorld().getName();
-        String group = configuration.resolveGroup(player, world);
-        // Check bypass permissions
-        boolean hasBypass = player.isOp();
-        if (!hasBypass) {
-            for (String perm : configuration.getBypassPermissions()) {
-                if (player.hasPermission(perm)) {
-                    hasBypass = true;
-                    break;
-                }
-            }
-        }
+        // Limits belong to the destination world, as in the menu. Counting them against the
+        // world the player stands in would let another world skip the cooldown.
+        String world = settings.isAutoWorld() ? player.getWorld().getName() : settings.getWorldName();
         if (skipMessage) {
             settings = settings.withSuppressPlayerMessages(true);
         }
 
-        if (hasBypass) {
+        if (hasLimitBypass(player, configuration)) {
             // Bypass all limits
             if (guiManager != null && guiManager.openSelection(player)) {
                 return true;
@@ -307,46 +300,96 @@ public final class RandomTeleportCommand implements CommandExecutor, TabComplete
             }
             return true;
         }
-        RtpLimitSettings limit = configuration.getLimitSettings(world, group);
-        long now = System.currentTimeMillis();
-        long lastRtp = usageStorage.getLastRtpTime(player.getUniqueId(), world);
-        int daily = usageStorage.getUsageCount(player.getUniqueId(), world, "daily");
-        int weekly = usageStorage.getUsageCount(player.getUniqueId(), world, "weekly");
-        // Cooldown check (skip if player has never used RTP before - lastRtp == 0)
-        // Also skip if GUI is enabled and allow-gui-during-cooldown is true (for direct teleport)
-        boolean skipCooldownForGui = guiManager != null && configuration.isAllowGuiDuringCooldown();
-        if (!skipCooldownForGui && limit.getCooldownSeconds() > 0 && lastRtp > 0 && (now - lastRtp) < limit.getCooldownSeconds() * 1000L) {
-            long wait = (limit.getCooldownSeconds() * 1000L - (now - lastRtp)) / 1000L;
-            com.skyblockexp.ezrtp.util.PluginMessageHelper.sendCooldownMessage(sender, plugin, configuration, wait);
+        RtpLimitSettings limit = configuration.getLimitSettings(world, configuration.resolveGroup(player, world));
+        long wait = cooldownSecondsLeft(player, limit, world);
+        // With allow-gui-during-cooldown the menu still opens; it checks the cooldown on click.
+        boolean menuMayOpen = guiManager != null && configuration.isAllowGuiDuringCooldown();
+        if (wait >= 0 && !menuMayOpen) {
+            PluginMessageHelper.sendCooldownMessage(player, plugin, configuration, wait);
             return true;
         }
-        // Daily/weekly limit check
-        if (!limit.isDisableDailyLimit() && limit.getDailyLimit() > 0 && daily >= limit.getDailyLimit()) {
-            com.skyblockexp.ezrtp.util.PluginMessageHelper.sendLimitMessage(sender, plugin, "daily");
-            return true;
-        }
-        if (!limit.isDisableDailyLimit() && limit.getWeeklyLimit() > 0 && weekly >= limit.getWeeklyLimit()) {
-            com.skyblockexp.ezrtp.util.PluginMessageHelper.sendLimitMessage(sender, plugin, "weekly");
+        if (isUsageLimitReached(player, limit, world)) {
             return true;
         }
         // Passed checks, do not increment usage or set cooldown yet
         if (guiManager != null && guiManager.openSelection(player)) {
             return true;
         }
+        // No menu opened (gui.yml disabled), so the cooldown still applies to this teleport.
+        if (wait >= 0) {
+            PluginMessageHelper.sendCooldownMessage(player, plugin, configuration, wait);
+            return true;
+        }
         RandomTeleportService service = teleportServiceSupplier.get();
         if (service != null) {
-            // Only increment usage/cooldown after a successful teleport
-            service.teleportPlayer(player, settings, TeleportReason.COMMAND, success -> {
-                if (success) {
-                    usageStorage.setLastRtpTime(player.getUniqueId(), world, System.currentTimeMillis());
-                    usageStorage.incrementUsage(player.getUniqueId(), world, "daily");
-                    usageStorage.incrementUsage(player.getUniqueId(), world, "weekly");
-                    // Save asynchronously to avoid blocking main thread
-                    PlatformRuntimeRegistry.get().scheduler().executeAsync(() -> usageStorage.save());
-                }
-            });
+            service.teleportPlayer(player, settings, TeleportReason.COMMAND, recordUsage(player, world));
         }
         return true;
+    }
+
+    /** Teleports unless the cooldown or a usage limit of {@code world} forbids it. */
+    private void teleportWithinLimits(RandomTeleportService service,
+                                      Player player,
+                                      EzRtpConfiguration configuration,
+                                      RandomTeleportSettings settings,
+                                      String world) {
+        if (hasLimitBypass(player, configuration)) {
+            service.teleportPlayer(player, settings, TeleportReason.COMMAND);
+            return;
+        }
+        RtpLimitSettings limit = configuration.getLimitSettings(world, configuration.resolveGroup(player, world));
+        long wait = cooldownSecondsLeft(player, limit, world);
+        if (wait >= 0) {
+            PluginMessageHelper.sendCooldownMessage(player, plugin, configuration, wait);
+            return;
+        }
+        if (isUsageLimitReached(player, limit, world)) {
+            return;
+        }
+        service.teleportPlayer(player, settings, TeleportReason.COMMAND, recordUsage(player, world));
+    }
+
+    private static boolean hasLimitBypass(Player player, EzRtpConfiguration configuration) {
+        return player.isOp() || configuration.getBypassPermissions().stream().anyMatch(player::hasPermission);
+    }
+
+    /** Seconds of cooldown left, or -1 when the player is not on cooldown. */
+    private long cooldownSecondsLeft(Player player, RtpLimitSettings limit, String world) {
+        long last = usageStorage.getLastRtpTime(player.getUniqueId(), world);
+        long left = limit.getCooldownSeconds() * 1000L - (System.currentTimeMillis() - last);
+        // last == 0 means the player has never used RTP.
+        return limit.getCooldownSeconds() > 0 && last > 0 && left > 0 ? left / 1000L : -1L;
+    }
+
+    /** Sends the matching message when a daily or weekly limit is used up. */
+    private boolean isUsageLimitReached(Player player, RtpLimitSettings limit, String world) {
+        if (limit.isDisableDailyLimit()) {
+            return false;
+        }
+        if (limit.getDailyLimit() > 0
+                && usageStorage.getUsageCount(player.getUniqueId(), world, "daily") >= limit.getDailyLimit()) {
+            PluginMessageHelper.sendLimitMessage(player, plugin, "daily");
+            return true;
+        }
+        if (limit.getWeeklyLimit() > 0
+                && usageStorage.getUsageCount(player.getUniqueId(), world, "weekly") >= limit.getWeeklyLimit()) {
+            PluginMessageHelper.sendLimitMessage(player, plugin, "weekly");
+            return true;
+        }
+        return false;
+    }
+
+    /** Counts the use and starts the cooldown, but only after a successful teleport. */
+    private Consumer<Boolean> recordUsage(Player player, String world) {
+        return success -> {
+            if (success) {
+                usageStorage.setLastRtpTime(player.getUniqueId(), world, System.currentTimeMillis());
+                usageStorage.incrementUsage(player.getUniqueId(), world, "daily");
+                usageStorage.incrementUsage(player.getUniqueId(), world, "weekly");
+                // Save asynchronously to avoid blocking main thread
+                PlatformRuntimeRegistry.get().scheduler().executeAsync(() -> usageStorage.save());
+            }
+        };
     }
 
     @Override

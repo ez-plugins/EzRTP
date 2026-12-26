@@ -164,7 +164,8 @@ public final class EzCountdownDisplayBridgeImpl implements EzCountdownDisplayBri
 
         // Movement cancellation check.
         if (settings.isCancelOnMove()) {
-            double movedDistSq = player.getLocation().distanceSquared(p.startLocation());
+            double movedDistSq = com.skyblockexp.ezrtp.teleport.CountdownManager
+                    .movedDistanceSquared(player.getLocation(), p.startLocation());
             double cancelDistSq = settings.getCancelDistance() * settings.getCancelDistance();
             double warnDistSq = settings.getWarnDistance() * settings.getWarnDistance();
             if (movedDistSq >= cancelDistSq) {

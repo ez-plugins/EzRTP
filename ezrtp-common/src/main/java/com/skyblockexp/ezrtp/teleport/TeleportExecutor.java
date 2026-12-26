@@ -121,8 +121,7 @@ public final class TeleportExecutor {
                 return;
             }
 
-            if (queueManager.enqueueIfNeeded(player, teleportSettings, reason)) {
-                trackedCallback.accept(false);
+            if (queueManager.enqueueIfNeeded(player, teleportSettings, reason, callback)) {
                 return;
             }
 
@@ -139,9 +138,11 @@ public final class TeleportExecutor {
     private void teleportQueuedPlayer(Player player,
                                       RandomTeleportSettings teleportSettings,
                                       TeleportReason reason,
+                                      Consumer<Boolean> callback,
                                       Runnable completionHook) {
         UUID playerId = player.getUniqueId();
         if (!activeTeleportAttempts.add(playerId)) {
+            if (callback != null) callback.accept(false);
             if (completionHook != null) {
                 completionHook.run();
             }
@@ -157,7 +158,7 @@ public final class TeleportExecutor {
                 clearActiveAttempt(playerId);
             }
         };
-        performTeleport(player, teleportSettings, reason, null, trackedCompletionHook);
+        performTeleport(player, teleportSettings, reason, callback, trackedCompletionHook);
     }
 
     private Consumer<Boolean> withActiveAttemptCleanup(UUID playerId, Consumer<Boolean> callback) {
