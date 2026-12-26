@@ -10,6 +10,22 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ## [Unreleased]
 
+**Behaviour change:** `/rtp <center-name>` and `/rtp <region-id>` now follow the same cooldown
+and daily/weekly limits as `/rtp`. Operators and bypass permissions are still exempt.
+
+### Fixed
+
+- MySQL usage storage did not work: `usage` is a reserved word, so the table was never created
+  and no cooldown or limit was applied.
+- With `gui.yml` disabled and `allow-gui-during-cooldown: true` (the default), `/rtp` ignored
+  the cooldown.
+- With the teleport queue enabled, queued teleports did not start the cooldown or count towards
+  usage limits. API callbacks now receive the result of the queued teleport instead of an
+  immediate `false`.
+- Changing world during a countdown with `cancel-on-move` left the player unable to use `/rtp`
+  until a restart.
+- Named centers and WorldGuard region teleports ignored cooldowns and usage limits.
+
 ---
 
 ## [3.7.0] - 2026-12-23

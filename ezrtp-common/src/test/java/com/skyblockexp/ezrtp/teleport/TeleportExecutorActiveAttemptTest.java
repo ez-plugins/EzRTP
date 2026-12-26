@@ -70,7 +70,7 @@ class TeleportExecutorActiveAttemptTest {
 
         when(costCalculator.calculateCost(eq(player), any(RandomTeleportSettings.class))).thenReturn(0.0D);
         when(costCalculator.requiresPayment(any(TeleportReason.class), eq(0.0D))).thenReturn(false);
-        when(queueManager.enqueueIfNeeded(eq(player), any(RandomTeleportSettings.class), eq(TeleportReason.COMMAND))).thenReturn(false);
+        when(queueManager.enqueueIfNeeded(eq(player), any(RandomTeleportSettings.class), eq(TeleportReason.COMMAND), any())).thenReturn(false);
         when(messageProvider.format(any(MessageKey.class), any())).thenReturn(Component.text("msg"));
         when(messageProvider.format(any(MessageKey.class), any(), any())).thenReturn(Component.text("msg"));
         when(platformScheduler.teleportAsync(any(Player.class), any(Location.class)))

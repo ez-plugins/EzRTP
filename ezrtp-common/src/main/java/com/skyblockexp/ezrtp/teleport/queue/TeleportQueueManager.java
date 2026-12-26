@@ -14,6 +14,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import com.skyblockexp.ezrtp.util.MessageUtil;
 
 /**
@@ -23,7 +24,8 @@ public final class TeleportQueueManager {
 
     @FunctionalInterface
     public interface QueueExecutionHandler {
-        void execute(Player player, RandomTeleportSettings settings, TeleportReason reason, Runnable completionHook);
+        void execute(Player player, RandomTeleportSettings settings, TeleportReason reason,
+                     Consumer<Boolean> callback, Runnable completionHook);
     }
 
     private final org.bukkit.plugin.java.JavaPlugin plugin;
@@ -58,9 +60,12 @@ public final class TeleportQueueManager {
 
     /**
      * Enqueues a teleport request if queuing is enabled and player cannot bypass.
-     * Returns true if enqueued, false if should proceed immediately.
+     * Returns true if the queue took over the request, false if it should proceed immediately.
+     * When true, the queue reports the outcome to {@code callback}: {@code false} at once for a
+     * rejected request, otherwise the result of the teleport once it has run.
      */
-    public boolean enqueueIfNeeded(Player player, RandomTeleportSettings teleportSettings, TeleportReason reason) {
+    public boolean enqueueIfNeeded(Player player, RandomTeleportSettings teleportSettings, TeleportReason reason,
+                                   Consumer<Boolean> callback) {
         if (queueSettings == null || !queueSettings.isEnabled() || queueSettings.canBypass(player)) {
             return false;
         }
@@ -70,6 +75,7 @@ public final class TeleportQueueManager {
             if (!teleportSettings.isSuppressPlayerMessages()) {
                 com.skyblockexp.ezrtp.util.MessageUtil.send(player, messageProvider.format(MessageKey.TELEPORTING, player));
             }
+            reject(callback);
             return true;
         }
 
@@ -79,6 +85,7 @@ public final class TeleportQueueManager {
                 com.skyblockexp.ezrtp.util.MessageUtil.send(player, messageProvider.format(MessageKey.QUEUE_QUEUED,
                     Map.of("position", String.valueOf(existingPosition + 1)), player));
             }
+            reject(callback);
             return true;
         }
 
@@ -86,10 +93,11 @@ public final class TeleportQueueManager {
             if (!teleportSettings.isSuppressPlayerMessages()) {
                 com.skyblockexp.ezrtp.util.MessageUtil.send(player, messageProvider.format(MessageKey.QUEUE_FULL, player));
             }
+            reject(callback);
             return true;
         }
 
-        teleportQueue.addLast(new QueuedTeleport(playerId, teleportSettings, reason));
+        teleportQueue.addLast(new QueuedTeleport(playerId, teleportSettings, reason, callback));
         if (!teleportSettings.isSuppressPlayerMessages()) {
             com.skyblockexp.ezrtp.util.MessageUtil.send(player, messageProvider.format(MessageKey.QUEUE_QUEUED,
                 Map.of("position", String.valueOf(teleportQueue.size())), player));
@@ -122,6 +130,7 @@ public final class TeleportQueueManager {
         while ((next = teleportQueue.pollFirst()) != null) {
             Player player = plugin.getServer().getPlayer(next.playerId());
             if (player == null || !player.isOnline()) {
+                reject(next.callback());
                 continue;
             }
             if (pvpTagService != null
@@ -132,15 +141,23 @@ public final class TeleportQueueManager {
                             player,
                             messageProvider.format(MessageKey.QUEUE_PVP_TAG_CANCEL, player));
                 }
+                reject(next.callback());
                 continue;
             }
             activeTeleportPlayer = next.playerId();
-            executionHandler.execute(player, next.settings(), next.reason(), this::completeQueuedTeleport);
+            executionHandler.execute(player, next.settings(), next.reason(), next.callback(),
+                    this::completeQueuedTeleport);
             return;
         }
 
         queueProcessing = false;
         activeTeleportPlayer = null;
+    }
+
+    private static void reject(Consumer<Boolean> callback) {
+        if (callback != null) {
+            callback.accept(false);
+        }
     }
 
     private void completeQueuedTeleport() {
@@ -178,5 +195,6 @@ public final class TeleportQueueManager {
         activeTeleportPlayer = null;
     }
 
-    public record QueuedTeleport(UUID playerId, RandomTeleportSettings settings, TeleportReason reason) {}
+    public record QueuedTeleport(UUID playerId, RandomTeleportSettings settings, TeleportReason reason,
+                                 Consumer<Boolean> callback) {}
 }
