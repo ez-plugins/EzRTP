@@ -22,6 +22,9 @@ class LocationValidatorWaterSurfaceTest {
 
     private final LocationValidator validator = new LocationValidator(mock(JavaPlugin.class), null);
 
+    /** Location holds its world weakly; without this the mock can be collected mid-test. */
+    private static World loadedWorld;
+
     @Test
     void rejectsWaterSurfaceWhenEnabled() {
         assertEquals(Optional.of(UnsafeLocationCause.LIQUID_SURFACE),
@@ -83,6 +86,7 @@ class LocationValidatorWaterSurfaceTest {
 
     private static Location locationOn(Material below) {
         World world = mock(World.class);
+        loadedWorld = world;
         when(world.getEnvironment()).thenReturn(World.Environment.NORMAL);
         when(world.getMaxHeight()).thenReturn(320);
         Block ground = block(below);
