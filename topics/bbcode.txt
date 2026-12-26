@@ -1,212 +1,150 @@
-[CENTER][SIZE=6][B]EzRTP - Advanced Random Teleport Plugin[/B][/SIZE]
-[SIZE=3]Production-ready random teleport plugin for modern Minecraft servers[/SIZE]
-[SIZE=2]Latest release and docs: [URL]https://github.com/ez-plugins/EzRTP[/URL] • Java 17+ • Bukkit/Paper/Spigot/Purpur/Folia support[/SIZE][/CENTER]
+[B]EzRTP is a free, open-source random teleport (RTP) plugin for Minecraft servers running Paper, Purpur, Spigot, Bukkit or Folia.[/B] Players type [icode]/rtp[/icode] and land at a random safe location, so they can spread out, find fresh land and start building without crowding spawn.
 
-[CENTER][URL='https://modrinth.com/plugin/ezplugins-ezrtp']Modrinth[/URL] • [URL='https://www.spigotmc.org/resources/1-19-1-21-%E2%AC%85%EF%B8%8F-ezrtp-%E2%9E%A1%EF%B8%8F-highly-configurable-rtp-plugin-for-minecraft-servers.129828/']SpigotMC[/URL] • [URL='https://hangar.papermc.io/EzPlugins/EzRTP']Hangar[/URL] • [URL='https://discord.gg/yWP95XfmBS']Discord[/URL][/CENTER]
+It suits survival, SMP, factions, towny, anarchy and resource-world servers, from a single world to a proxy network.
 
-[SIZE=4][B]New in 3.7.0[/B][/SIZE]
+[URL='https://ez-plugins.github.io/EzRTP'][IMG]https://i.ibb.co/dskCvgLP/documentation-button-1.png[/IMG][/URL] [URL='https://discord.gg/yWP95XfmBS'][IMG]https://i.ibb.co/Wpy2w1cH/support-button-1.png[/IMG][/URL]
+
+[table]
+[tr][td][B]Minecraft[/B][/td][td]1.13 to 26.4[/td][/tr]
+[tr][td][B]Server software[/B][/td][td]Paper, Purpur, Spigot, Bukkit, Folia[/td][/tr]
+[tr][td][B]Java[/B][/td][td]17 or newer[/td][/tr]
+[tr][td][B]Price[/B][/td][td]Free, MIT license[/td][/tr]
+[tr][td][B]Required dependencies[/B][/td][td]None[/td][/tr]
+[/table]
+
+[SIZE=5][B]Features for server owners[/B][/SIZE]
+
+[SIZE=4][B]Safe random teleport[/B][/SIZE]
+
+Lava, fire, magma, powder snow and water are unsafe by default, and players are not dropped on tree tops. You can also forbid landing on a water surface, and keep players out of WorldGuard regions, GriefPrevention claims and TeamsAPI team claims.
+
+[SIZE=4][B]Fast, with low server lag[/B][/SIZE]
+
+Safe destinations can be searched before anyone asks, so [icode]/rtp[/icode] does not wait for a search. Every search has a time and chunk-load limit, and can be restricted to pregenerated chunks to avoid terrain generation lag.
+
+[SIZE=4][B]Cooldowns, limits and economy[/B][/SIZE]
+
+Set cooldowns, daily and weekly limits and a price per world and per permission group, such as a shorter cooldown for VIP. Payments use Vault or EzEconomy. A queue spreads out busy moments.
+
+[SIZE=4][B]World selector GUI and more[/B][/SIZE]
+
 [LIST]
-[*][B]Faster /rtp:[/B] safe destinations are searched ahead of time ([icode]chunk-loading.destination-pool[/icode])
-[*][B]No more tree-top landings:[/B] [icode]safety.reject-leaves[/icode], on by default
-[*][B]Clearer statistics:[/B] unsafe-location causes say why no spot was found, and [icode]/rtp stats[/icode] shows the pool
-[*][B]Fixes:[/B] repeat destinations with biome filters, the heatmap, [icode]/rtp fake[/icode] and [icode]/rtp setcenter[/icode]
-[/LIST]
-[B]Updating?[/B] The destination pool is only on in newly generated [icode]rtp.yml[/icode] files. Add the key to turn it on.
-
-[SIZE=4][B]New in 3.6.0[/B][/SIZE]
-[LIST]
-[*][B]Keep players off water:[/B] [icode]safety.water.reject-surface: true[/icode]
-[*][B]No terrain generation during RTP:[/B] [icode]chunk-loading.only-generated-chunks: true[/icode], for pregenerated worlds
-[*][B]Search limits:[/B] every search stops after 60 seconds or 32 chunk loads
-[*][B]Fixes:[/B] less lag on Spigot after spikes, and no more freezes on Paper without the Paper module
-[/LIST]
-[B]Updating?[/B] [icode]0[/icode] for the search limits in [icode]rtp.yml[/icode] now means the default, not unlimited. Use [icode]-1[/icode] for unlimited.
-
-[SIZE=4][B]Feature Summary[/B][/SIZE]
-[LIST]
-[*]Safe RTP with configurable unsafe-block filtering and recovery behavior
-[*]Optional water-free landings and pregenerated-chunks-only searching
-[*]Biome include/exclude filtering, pre-cache, and rare-biome optimization
-[*]Search pattern control: [icode]random[/icode], [icode]circle[/icode], [icode]square[/icode], [icode]triangle[/icode], [icode]diamond[/icode]
-[*]Per-world/per-group cooldowns, daily/weekly limits, and optional costs
-[*]GUI destination selector with permission-gated entries
-[*]Heatmap generation and PNG export
-[*]Named centers and WorldGuard region command routing
-[*]Optional Chunky pre-generation support
-[*]TeamsAPI faction-claim RTP selection via [icode]/rtp faction[/icode] and [icode]/f rtp[/icode]
-[*]Optional performance and unsafe-location monitoring exports
-[*]Folia-compatible runtime behavior for modern scheduler environments
+[*]Menu to choose the Overworld, Nether, End, a resource world or another server on your proxy
+[*]Biome include and exclude filters, with rare-biome optimization
+[*]Random teleport on first join, or on every join
+[*]Countdown that cancels when the player moves or enters combat, with boss bar and particles
+[*]Teleport around named centers, WorldGuard regions or your team's claims
+[*]Search patterns: random, circle, square, triangle and diamond
+[*][icode]/forcertp[/icode] for staff, scripts and NPCs
+[*]Statistics, unsafe-location reports and heatmaps that show where players land
+[*]PlaceholderAPI, Chunky, EzCountdown, CombatLogX and PvPManager support
 [/LIST]
 
-[SIZE=4][B]Performance[/B][/SIZE]
+[SIZE=5][B]Screenshots[/B][/SIZE]
 
-Median time from [icode]/rtp[/icode] to teleport, measured by us on one machine with Paper 1.21.11.
-The other plugins ran with their default search settings, so your results may differ. For busy servers, [icode]size: auto[/icode] keeps more destinations ready.
+[B]World selector GUI[/B]
+
+[IMG]https://i.ibb.co/fGCZwJFL/image.png[/IMG]
+
+[B]Heatmap of teleport destinations[/B]
+
+[IMG]https://i.ibb.co/wZWfpn7B/image.png[/IMG]
+
+[B]Biome statistics[/B]
+
+[IMG]https://i.ibb.co/YBy2z8vZ/image.png[/IMG]
+
+[SIZE=5][B]Performance compared with other RTP plugins[/B][/SIZE]
+
+Median time from [icode]/rtp[/icode] to teleport in milliseconds, lower is better:
+
+[table]
+[tr][th]Plugin[/th][th]1 player[/th][th]10 players at once[/th][/tr]
+[tr][td]EzRTP 3.7.0, pool [icode]size: auto[/icode][/td][td]63[/td][td]84 (80 of 80 succeeded)[/td][/tr]
+[tr][td]EzRTP 3.7.0, default settings[/td][td]61[/td][td]211 (80 of 80 succeeded)[/td][/tr]
+[tr][td]LeafRTP[/td][td]122[/td][td]233 (72 of 80 succeeded)[/td][/tr]
+[tr][td]BetterRTP[/td][td]652[/td][td]1675 (80 of 80 succeeded)[/td][/tr]
+[tr][td]Simple RTP[/td][td]2445[/td][td]16451 (69 of 80 succeeded)[/td][/tr]
+[/table]
+
+We measured this ourselves on one machine with Paper 1.21.11. The other plugins ran with their default search settings, so your results may differ.
 
 [IMG]https://raw.githubusercontent.com/ez-plugins/EzRTP/v3.x/docs/images/rtp-benchmark.png[/IMG]
 
 [URL='https://github.com/ez-plugins/EzRTP/blob/v3.x/tools/rtp-compare/RESULTS.md']Method and all numbers[/URL]
 
-[SIZE=4][B]Feature Preview[/B][/SIZE]
-
-[B]Biome Statistics Dashboard[/B]
-[IMG]https://i.ibb.co/YBy2z8vZ/image.png[/IMG]
-
-[B]Heatmap Visualization[/B]
-[IMG]https://i.ibb.co/wZWfpn7B/image.png[/IMG]
-
-[B]World Selector GUI[/B]
-[IMG]https://i.ibb.co/fGCZwJFL/image.png[/IMG]
-
-[SIZE=4][B]Commands and Subcommands[/B][/SIZE]
-
-[SIZE=3][B]Main Commands[/B][/SIZE]
-[table]
-[tr][th]Command[/th][th]Description[/th][th]Permission[/th][/tr]
-[tr][td][icode]/rtp[/icode][/td][td]Default RTP flow (GUI or direct teleport depending on setup)[/td][td][icode]ezrtp.use[/icode][/td][/tr]
-[tr][td][icode]/rtp faction[/icode][/td][td]Open claim GUI and RTP around selected faction claim center[/td][td][icode]ezrtp.use[/icode][/td][/tr]
-[tr][td][icode]/forcertp <player> [world][/icode][/td][td]Force RTP for a target player[/td][td][icode]ezrtp.forcertp[/icode][/td][/tr]
-[/table]
-
-[SIZE=3][B]/rtp Subcommands[/B][/SIZE]
-[table]
-[tr][th]Subcommand[/th][th]Usage[/th][th]Permission[/th][th]Notes[/th][/tr]
-[tr][td]reload[/td][td][icode]/rtp reload[/icode][/td][td][icode]ezrtp.reload[/icode][/td][td]Reload configuration[/td][/tr]
-[tr][td]stats[/td][td][icode]/rtp stats[/icode][/td][td][icode]ezrtp.stats[/icode][/td][td]Overall RTP metrics[/td][/tr]
-[tr][td]stats biomes[/td][td][icode]/rtp stats biomes [page][/icode][/td][td][icode]ezrtp.stats[/icode][/td][td]Biome activity stats with paging[/td][/tr]
-[tr][td]stats rare-biomes[/td][td][icode]/rtp stats rare-biomes[/icode][/td][td][icode]ezrtp.stats[/icode][/td][td]Rare-biome optimization stats[/td][/tr]
-[tr][td]stats performance[/td][td][icode]/rtp stats performance[/icode][/td][td][icode]ezrtp.stats[/icode][/td][td]Percentile and timing metrics[/td][/tr]
-[tr][td]unsafe-stats[/td][td][icode]/rtp unsafe-stats[/icode][/td][td][icode]ezrtp.stats[/icode][/td][td]Unsafe rejection breakdown[/td][/tr]
-[tr][td]heatmap[/td][td][icode]/rtp heatmap [biome][/icode][/td][td][icode]ezrtp.heatmap[/icode][/td][td]Creates and gives a heatmap map item[/td][/tr]
-[tr][td]heatmap save[/td][td][icode]/rtp heatmap save[/icode][/td][td][icode]ezrtp.heatmap[/icode][/td][td]Exports heatmap PNG to plugin folder[/td][/tr]
-[tr][td]fake[/td][td][icode]/rtp fake <amount|clear> [world][/icode][/td][td][icode]ezrtp.heatmap.fake[/icode][/td][td]Add or clear simulated samples[/td][/tr]
-[tr][td]setcenter[/td][td][icode]/rtp setcenter <x> <z>[/icode] or [icode]/rtp setcenter <world> <x> <z>[/icode][/td][td][icode]ezrtp.setcenter[/icode][/td][td]Updates center and reloads configuration[/td][/tr]
-[tr][td]addcenter[/td][td][icode]/rtp addcenter <name>[/icode][/td][td][icode]ezrtp.setcenter[/icode][/td][td]Stores named center from player location[/td][/tr]
-[tr][td]pregenerate[/td][td][icode]/rtp pregenerate [world] [radius][/icode][/td][td][icode]ezrtp.pregenerate[/icode][/td][td]Starts Chunky-assisted warmup tasks[/td][/tr]
-[/table]
-
-[B]Extra RTP Routing:[/B]
-[LIST]
-[*][icode]/rtp <center-name>[/icode] uses [icode]centers.named.<name>[/icode] from [icode]rtp.yml[/icode]
-[*][icode]/rtp <region-id>[/icode] uses WorldGuard region routing when [icode]worldguard.region-command.enabled: true[/icode]
-[/LIST]
-
-[SIZE=4][B]Permissions[/B][/SIZE]
-
-[SIZE=3][B]Declared in plugin.yml[/B][/SIZE]
-[table]
-[tr][th]Permission[/th][th]Default[/th][th]Purpose[/th][/tr]
-[tr][td][icode]ezrtp.use[/icode][/td][td]true[/td][td]Use [icode]/rtp[/icode][/td][/tr]
-[tr][td][icode]ezrtp.reload[/icode][/td][td]op[/td][td]Use [icode]/rtp reload[/icode][/td][/tr]
-[tr][td][icode]ezrtp.stats[/icode][/td][td]op[/td][td]Use stats and unsafe-stats[/td][/tr]
-[tr][td][icode]ezrtp.heatmap[/icode][/td][td]op[/td][td]Use heatmap commands[/td][/tr]
-[tr][td][icode]ezrtp.heatmap.fake[/icode][/td][td]op[/td][td]Use [icode]/rtp fake[/icode][/td][/tr]
-[tr][td][icode]ezrtp.queue.bypass[/icode][/td][td]op[/td][td]Bypass queue[/td][/tr]
-[tr][td][icode]ezrtp.forcertp[/icode][/td][td]op[/td][td]Use [icode]/forcertp[/icode][/td][/tr]
-[/table]
-
-[SIZE=3][B]Used by Runtime or Config[/B][/SIZE]
-[LIST]
-[*][icode]ezrtp.setcenter[/icode] - required for [icode]/rtp setcenter[/icode] and [icode]/rtp addcenter[/icode]
-[*][icode]ezrtp.pregenerate[/icode] - required for [icode]/rtp pregenerate[/icode]
-[*][icode]ezrtp.bypass.cooldown[/icode] - bypass cooldown checks
-[*][icode]ezrtp.bypass.limit[/icode] - bypass daily/weekly limits
-[*][icode]ezrtp.gui.<name>[/icode] - per-destination GUI permission nodes from [icode]gui.yml[/icode]
-[/LIST]
-
-[SIZE=3][B]Nether and End menu buttons[/B][/SIZE]
-The default [icode]gui.yml[/icode] requires [icode]ezrtp.gui.nether[/icode] and [icode]ezrtp.gui.end[/icode]. Only operators have these unless you grant them, and a button a player has no permission for is hidden from the menu.
-To give players access, grant both permissions with your permissions plugin, or set [icode]permission: ""[/icode] on the [icode]nether[/icode] and [icode]end[/icode] entries in [icode]gui.yml[/icode] and run [icode]/rtp reload[/icode].
-Each button's [icode]settings.world[/icode] must match a world on your server (defaults: [icode]world_nether[/icode] and [icode]world_the_end[/icode]).
-
-[SIZE=4][B]Configuration Files[/B][/SIZE]
+[SIZE=5][B]How to install[/B][/SIZE]
 
 [table]
-[tr][th]File[/th][th]Scope[/th][th]Key Examples[/th][/tr]
-[tr][td][icode]config.yml[/icode][/td][td]Core plugin/global options[/td][td][icode]message-prefix[/icode], [icode]language[/icode], [icode]enable-bstats[/icode], [icode]worldguard.region-command.*[/icode][/td][/tr]
-[tr][td][icode]rtp.yml[/icode][/td][td]RTP behavior/safety/biomes[/td][td][icode]search-pattern[/icode], [icode]radius.*[/icode], [icode]countdown.*[/icode], [icode]unsafe-blocks[/icode], [icode]biomes.*[/icode], [icode]chunky-integration.*[/icode][/td][/tr]
-[tr][td][icode]limits.yml[/icode][/td][td]Cooldowns, limits, group/world overrides[/td][td][icode]rtp-limits.default[/icode], [icode]rtp-limits.worlds[/icode], [icode]allow-gui-during-cooldown[/icode][/td][/tr]
-[tr][td][icode]storage.yml[/icode][/td][td]Limits storage backend[/td][td][icode]rtp-limits.storage[/icode], [icode]rtp-limits.mysql.*[/icode][/td][/tr]
-[tr][td][icode]gui.yml[/icode][/td][td]GUI layout and entries[/td][td][icode]enabled[/icode], [icode]rows[/icode], [icode]worlds.*[/icode], [icode]rare_biomes.*[/icode][/td][/tr]
-[tr][td][icode]queue.yml[/icode][/td][td]Queue throttling[/td][td][icode]enabled[/icode], [icode]max-size[/icode], [icode]interval-ticks[/icode][/td][/tr]
-[tr][td][icode]network.yml[/icode][/td][td]Proxy/server selector entries[/td][td][icode]enabled[/icode], [icode]lobby[/icode], [icode]servers.<name>.*[/icode][/td][/tr]
-[tr][td][icode]force-rtp.yml[/icode][/td][td]/forcertp behavior[/td][td][icode]default-world[/icode], [icode]bypass.cooldown[/icode], [icode]bypass.permission[/icode], [icode]bypass.safety[/icode][/td][/tr]
-[tr][td][icode]performance.yml[/icode][/td][td]Optional performance monitoring[/td][td][icode]performance.monitoring.enabled[/icode], [icode]warnings.*[/icode], [icode]percentiles.*[/icode][/td][/tr]
-[tr][td][icode]unsafe-location-monitoring.yml[/icode][/td][td]Optional unsafe-location tracking[/td][td][icode]unsafe-location-monitoring.monitoring.enabled[/icode], [icode]logging.*[/icode], [icode]metrics.*[/icode][/td][/tr]
-[tr][td][icode]messages/en.yml[/icode][/td][td]Localizable message templates[/td][td][icode]teleport-*[/icode], [icode]forcertp-*[/icode], [icode]heatmap-*[/icode], [icode]fake-*[/icode], [icode]stats-*[/icode][/td][/tr]
+[tr][th]Server[/th][th]Put in [icode]plugins/[/icode][/th][/tr]
+[tr][td]Spigot or Bukkit[/td][td][icode]EzRTP-<version>.jar[/icode][/td][/tr]
+[tr][td]Paper[/td][td][icode]EzRTP-<version>.jar[/icode] and [icode]ezrtp-paper-<version>.jar[/icode][/td][/tr]
+[tr][td]Purpur[/td][td][icode]EzRTP-<version>.jar[/icode] and [icode]ezrtp-purpur-<version>.jar[/icode][/td][/tr]
 [/table]
 
-[SIZE=3][B]Selected Current Defaults[/B][/SIZE]
-[spoiler="config.yml"]
+Start the server once, then edit the files in [icode]plugins/EzRTP/[/icode] and run [icode]/rtp reload[/icode]. By default, [icode]/rtp[/icode] picks a spot 500 to 2000 blocks from the center of [icode]world[/icode], counts down 5 seconds and has a 5 minute cooldown. See the [URL='https://ez-plugins.github.io/EzRTP/overview-installation.html']installation guide[/URL].
+
+[SIZE=5][B]Commands and permissions[/B][/SIZE]
+
+[table]
+[tr][th]Command[/th][th]What it does[/th][th]Permission[/th][/tr]
+[tr][td][icode]/rtp[/icode][/td][td]Random teleport, or open the world selector[/td][td][icode]ezrtp.use[/icode][/td][/tr]
+[tr][td][icode]/rtp <center or region>[/icode][/td][td]Teleport around a named center or WorldGuard region[/td][td][icode]ezrtp.use[/icode][/td][/tr]
+[tr][td][icode]/rtp faction[/icode][/td][td]Teleport around one of your team's claims[/td][td][icode]ezrtp.use[/icode][/td][/tr]
+[tr][td][icode]/forcertp <player> [world][/icode][/td][td]Randomly teleport another player[/td][td][icode]ezrtp.forcertp[/icode][/td][/tr]
+[tr][td][icode]/rtp reload[/icode][/td][td]Reload the configuration[/td][td][icode]ezrtp.reload[/icode][/td][/tr]
+[tr][td][icode]/rtp stats[/icode], [icode]/rtp unsafe-stats[/icode][/td][td]View statistics[/td][td][icode]ezrtp.stats[/icode][/td][/tr]
+[tr][td][icode]/rtp heatmap [biome][/icode], [icode]/rtp heatmap save[/icode][/td][td]Map or PNG of destinations[/td][td][icode]ezrtp.heatmap[/icode][/td][/tr]
+[tr][td][icode]/rtp setcenter <x> <z>[/icode], [icode]/rtp addcenter <name>[/icode][/td][td]Manage centers[/td][td][icode]ezrtp.setcenter[/icode][/td][/tr]
+[tr][td][icode]/rtp pregenerate [world] [radius][/icode][/td][td]Pregenerate with Chunky[/td][td][icode]ezrtp.pregenerate[/icode][/td][/tr]
+[/table]
+
+All players have [icode]ezrtp.use[/icode] by default. See the [URL='https://ez-plugins.github.io/EzRTP/permissions.html']permissions reference[/URL].
+
+[SIZE=5][B]Frequently asked questions[/B][/SIZE]
+
+[SIZE=4][B]How do I change the RTP radius?[/B][/SIZE]
+
+Set [icode]radius.min[/icode] and [icode]radius.max[/icode] in [icode]rtp.yml[/icode], and the middle point with [icode]center.x[/icode] and [icode]center.z[/icode].
+
+[SIZE=4][B]How do I teleport new players to a random location on first join?[/B][/SIZE]
+
+In [icode]rtp.yml[/icode]:
+
 [code=yml]
-message-prefix: "&7[&bEzRTP&7] &r"
-language: en
-enable-bstats: true
-worldguard:
-  region-command:
-    enabled: false
-    autocomplete: false
+on-join:
+  enabled: true
+  only-first-join: true
 [/code]
-[/spoiler]
 
-[spoiler="rtp.yml"]
+[SIZE=4][B]How do I stop players landing in water or in claims?[/B][/SIZE]
+
+In [icode]rtp.yml[/icode]:
+
 [code=yml]
-search-pattern: random
-max-attempts: 16
-countdown-seconds: 5
 safety:
   water:
-    reject-surface: false
-chunk-loading:
-  only-generated-chunks: false
-heatmap:
-  enabled: false
-biomes:
-  enabled: true
-  pre-cache:
-    enabled: false
-  rare-biome-optimization:
-    enabled: false
-chunky-integration:
-  enabled: false
+    reject-surface: true
+protection:
+  avoid-claims: true
 [/code]
-[/spoiler]
 
-[spoiler="limits.yml"]
-[code=yml]
-rtp-limits:
-  default:
-    cooldown-seconds: 300
-    daily-limit: 10
-    weekly-limit: 50
-  bypass-permissions:
-    - ezrtp.bypass.cooldown
-    - ezrtp.bypass.limit
-  allow-gui-during-cooldown: true
-[/code]
-[/spoiler]
+[SIZE=4][B]Why can't players see the Nether and End buttons?[/B][/SIZE]
 
-[spoiler="storage.yml"]
-[code=yml]
-rtp-limits:
-  storage: yaml # yaml or mysql
-[/code]
-[/spoiler]
+The default menu requires [icode]ezrtp.gui.nether[/icode] and [icode]ezrtp.gui.end[/icode]. Grant these permissions, or clear the [icode]permission[/icode] line in [icode]gui.yml[/icode].
 
-[SIZE=4][B]Requirements[/B][/SIZE]
-[LIST]
-[*]Java 17 or newer
-[*]Paper, Purpur, Spigot, or Folia 1.7+
-[*]Paper: install both [icode]EzRTP-<version>.jar[/icode] and [icode]ezrtp-paper-<version>.jar[/icode]
-[*]Optional: Vault/EzEconomy for pricing
-[*]Optional: WorldGuard/GriefPrevention for protection-aware behavior
-[*]Optional: Chunky for pre-generation workflows (recommended on Spigot)
-[/LIST]
+[SIZE=4][B]How do I reduce lag from random teleporting?[/B][/SIZE]
 
-[SIZE=4][B]Support[/B][/SIZE]
-[LIST]
-[*][URL='https://discord.gg/yWP95XfmBS']Join our Discord[/URL]
-[*][URL='https://github.com/ez-plugins/EzRTP']GitHub Project and Releases[/URL]
-[/LIST]
+On Paper, install the [icode]ezrtp-paper[/icode] jar. On Spigot and Bukkit, pregenerate the RTP area with Chunky, then set [icode]chunk-loading.only-generated-chunks: true[/icode] in [icode]rtp.yml[/icode].
 
-[CENTER][URL='https://modrinth.com/collection/Q98Ov6dA'][IMG]https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png[/IMG][/URL][/CENTER]
+[SIZE=4][B]Does EzRTP work on Folia?[/B][/SIZE]
+
+Yes. The destination pool has not been tested on Folia, so we advise turning it off there.
+
+[SIZE=5][B]Support[/B][/SIZE]
+
+Questions or bugs: [URL='https://discord.gg/yWP95XfmBS']Discord[/URL] or [URL='https://github.com/ez-plugins/EzRTP/issues']GitHub issues[/URL]. Release notes are in the [URL='https://github.com/ez-plugins/EzRTP/blob/v3.x/CHANGELOG.md']changelog[/URL].
+
+[IMG]https://bstats.org/signatures/bukkit/ezrtp.svg[/IMG]
+
+[URL='https://modrinth.com/collection/Q98Ov6dA'][IMG]https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png[/IMG][/URL]
