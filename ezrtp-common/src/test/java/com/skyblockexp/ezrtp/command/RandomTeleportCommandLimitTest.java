@@ -12,6 +12,7 @@ import com.skyblockexp.ezrtp.config.NamedCenter;
 import com.skyblockexp.ezrtp.config.RandomTeleportSettings;
 import com.skyblockexp.ezrtp.config.teleport.RtpLimitSettings;
 import com.skyblockexp.ezrtp.gui.RandomTeleportGuiManager;
+import com.skyblockexp.ezrtp.message.MessageKey;
 import com.skyblockexp.ezrtp.message.MessageProvider;
 import com.skyblockexp.ezrtp.storage.RtpUsageStorage;
 import com.skyblockexp.ezrtp.teleport.RandomTeleportService;
@@ -36,7 +37,9 @@ class RandomTeleportCommandLimitTest {
     /** A player on cooldown, on a server whose menu is disabled. */
     private RandomTeleportCommand command() {
         EzRtpPlugin plugin = mock(EzRtpPlugin.class);
-        when(plugin.getMessageProvider()).thenReturn(mock(MessageProvider.class));
+        MessageProvider messages = mock(MessageProvider.class);
+        when(messages.getMessage(MessageKey.COOLDOWN)).thenReturn("wait <seconds> seconds");
+        when(plugin.getMessageProvider()).thenReturn(messages);
         when(plugin.getConfig()).thenReturn(new org.bukkit.configuration.file.YamlConfiguration());
         World world = mock(World.class);
         when(world.getName()).thenReturn("world");
@@ -75,6 +78,18 @@ class RandomTeleportCommandLimitTest {
     @Test
     void cooldownAppliesWhenTheMenuDoesNotOpen() {
         run();
+
+        verifyNoTeleport();
+    }
+
+    @Test
+    void standingInAnotherWorldDoesNotSkipTheCooldown() {
+        RandomTeleportCommand command = command();
+        World nether = mock(World.class);
+        when(nether.getName()).thenReturn("world_nether");
+        when(player.getWorld()).thenReturn(nether);
+
+        command.onCommand(player, mock(Command.class), "rtp", new String[0]);
 
         verifyNoTeleport();
     }

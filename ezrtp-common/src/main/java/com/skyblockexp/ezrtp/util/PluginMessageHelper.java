@@ -6,7 +6,6 @@ import com.skyblockexp.ezrtp.message.MessageKey;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 
-import java.util.Map;
 
 public final class PluginMessageHelper {
 
@@ -20,11 +19,12 @@ public final class PluginMessageHelper {
             ? TimeUtil.formatCooldownTime(waitSeconds)
             : String.valueOf(waitSeconds);
 
-        Component message = plugin.getMessageProvider().format(MessageKey.COOLDOWN,
-            Map.of("seconds", timeValue));
-        if (!tryPlatformSend(sender, message)) {
-            MessageUtil.send(sender, message);
+        String template = plugin.getMessageProvider().getMessage(MessageKey.COOLDOWN);
+        if (configuration != null && configuration.isHumanReadableCooldown()) {
+            // The formatted time has its own units: "4m 20s", not "4m 20s seconds".
+            template = template.replaceAll("(<seconds>(?:</[a-z_]+>)?)\\s+seconds\\b", "$1");
         }
+        MessageUtil.send(sender, MessageUtil.parseMiniMessage(template.replace("<seconds>", timeValue)));
     }
 
     public static void sendLimitMessage(CommandSender sender, EzRtpPlugin plugin, String limitType) {
@@ -32,21 +32,6 @@ public final class PluginMessageHelper {
 
         MessageKey key = "daily".equalsIgnoreCase(limitType) ? MessageKey.LIMIT_DAILY : MessageKey.LIMIT_WEEKLY;
         Component message = plugin.getMessageProvider().format(key);
-        if (!tryPlatformSend(sender, message)) {
-            MessageUtil.send(sender, message);
-        }
-    }
-
-    private static boolean tryPlatformSend(CommandSender sender, Component component) {
-        var bridge = com.skyblockexp.ezrtp.platform.PlatformSenderBridgeRegistry.get();
-        if (bridge == null) {
-            return false;
-        }
-        try {
-            bridge.sendToSender(sender, component);
-        } catch (Throwable ignored) {
-            // Provider is registered; avoid reflection or alternate fallback routes.
-        }
-        return true;
+        MessageUtil.send(sender, message);
     }
 }

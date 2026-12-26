@@ -6,6 +6,7 @@ import com.skyblockexp.ezrtp.protection.ProtectionRegistry;
 import com.skyblockexp.ezrtp.unsafe.UnsafeLocationCause;
 
 import java.util.Optional;
+import com.skyblockexp.ezrtp.util.BlockCompat;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -17,6 +18,8 @@ import org.bukkit.block.Block;
 public final class LocationValidator {
 
     private final org.bukkit.plugin.java.JavaPlugin plugin;
+    private static final int NETHER_ROOF_Y = 127;
+
     private volatile ProtectionRegistry protectionRegistry;
 
     public LocationValidator(org.bukkit.plugin.java.JavaPlugin plugin, ProtectionRegistry protectionRegistry) {
@@ -83,6 +86,12 @@ public final class LocationValidator {
             return Optional.of(UnsafeLocationCause.OUT_OF_BOUNDS);
         }
 
+        // The column search stays under the bedrock roof, but safety recovery can step up onto it.
+        if (y > NETHER_ROOF_Y && location.getWorld().getEnvironment() == World.Environment.NETHER) {
+            debugReject(currentSettings, location, "On top of the Nether roof: Y " + y);
+            return Optional.of(UnsafeLocationCause.OUT_OF_BOUNDS);
+        }
+
         if (destination.isLiquid()) {
             debugReject(
                     currentSettings, location, "Destination is inside liquid: " + destination.getType());
@@ -92,8 +101,26 @@ public final class LocationValidator {
                             : UnsafeLocationCause.LIQUID);
         }
 
-        // Optionally reject locations with liquid directly above (lava in Nether, water in Overworld)
         Block blockAbove = location.clone().add(0, 1, 0).getBlock();
+
+        // Fire, powder snow and the like hurt the player who stands in them, not only on them.
+        // Liquids are excluded: they have their own checks and settings.
+        for (Block occupied : new Block[] {destination, blockAbove}) {
+            if (!occupied.isLiquid() && currentSettings.getUnsafeBlocks().contains(occupied.getType())) {
+                debugReject(currentSettings, location, "Unsafe block at destination: " + occupied.getType());
+                return Optional.of(UnsafeLocationCause.UNSAFE_BLOCK);
+            }
+        }
+
+        // The player needs room for feet and head. Candidates moved by safety recovery or read
+        // from a cache have not been through the column search, which checks this.
+        if (!BlockCompat.isPassable(destination) || !BlockCompat.isPassable(blockAbove)) {
+            debugReject(currentSettings, location, "No room for the player: "
+                    + destination.getType() + " / " + blockAbove.getType());
+            return Optional.of(UnsafeLocationCause.NO_HEADROOM);
+        }
+
+        // Optionally reject locations with liquid directly above (lava in Nether, water in Overworld)
         if (blockAbove.isLiquid()) {
             org.bukkit.World.Environment env = location.getWorld().getEnvironment();
             Material aboveType = blockAbove.getType();

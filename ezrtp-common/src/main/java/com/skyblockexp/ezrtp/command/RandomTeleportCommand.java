@@ -282,7 +282,9 @@ public final class RandomTeleportCommand implements CommandExecutor, TabComplete
         }
 
         // --- RTP Cooldown & Usage Limit Logic ---
-        String world = player.getWorld().getName();
+        // Limits belong to the destination world, as in the menu. Counting them against the
+        // world the player stands in would let another world skip the cooldown.
+        String world = settings.isAutoWorld() ? player.getWorld().getName() : settings.getWorldName();
         if (skipMessage) {
             settings = settings.withSuppressPlayerMessages(true);
         }

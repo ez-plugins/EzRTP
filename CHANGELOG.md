@@ -8,7 +8,7 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ---
 
-## [Unreleased]
+## [3.7.1] - 2026-12-26
 
 **Behaviour change:** `/rtp <center-name>` and `/rtp <region-id>` now follow the same cooldown
 and daily/weekly limits as `/rtp`. Operators and bypass permissions are still exempt.
@@ -25,6 +25,15 @@ and daily/weekly limits as `/rtp`. Operators and bypass permissions are still ex
 - Changing world during a countdown with `cancel-on-move` left the player unable to use `/rtp`
   until a restart.
 - Named centers and WorldGuard region teleports ignored cooldowns and usage limits.
+- `/rtp` counted the cooldown and limits against the world the player stood in, so changing
+  world skipped them. They now belong to the destination world, as in the menu.
+- RTP could put a player inside solid blocks and suffocate them, seen in the Nether: safety
+  recovery tried spots above and below a rejected one without checking for room to stand.
+- RTP could put a player on top of the Nether bedrock roof.
+- RTP could put a player inside fire, soul fire, a campfire or powder snow, most often fire in
+  the Nether. Blocks in `unsafe-blocks` are now rejected at the feet and head, not only below.
+- The cooldown message read `4m 20s seconds`, and it and the limit messages lacked the
+  message prefix.
 
 ---
 

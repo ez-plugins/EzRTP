@@ -15,7 +15,10 @@ public enum Material implements Keyed {
     STONE,
     WATER,
     LAVA,
-    BUBBLE_COLUMN;
+    BUBBLE_COLUMN,
+    FIRE,
+    SOUL_FIRE,
+    CAMPFIRE;
 
     public static Material matchMaterial(String name) {
         if (name == null || name.isBlank()) {
@@ -29,7 +32,8 @@ public enum Material implements Keyed {
     }
 
     public boolean isSolid() {
-        return this != AIR && this != WATER && this != LAVA && this != BUBBLE_COLUMN;
+        return this != AIR && this != WATER && this != LAVA && this != BUBBLE_COLUMN
+                && this != FIRE && this != SOUL_FIRE;
     }
 
     /**
