@@ -60,7 +60,7 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 ## Compatibility
 
 - **Java:** 17+
-- **Server software:** Bukkit, Paper, Spigot, Purpur
+- **Server software:** Bukkit, Paper, Spigot, Purpur, Folia
 - **Plugin API baseline:** 1.13+
 
 ### Optional integrations
@@ -298,7 +298,7 @@ Suggested local verification flow:
 
 If you run into issues, please open a GitHub issue with:
 
-- Server platform and version (Paper/Spigot/Purpur/Bukkit)
+- Server platform and version (Paper/Spigot/Purpur/Folia/Bukkit)
 - Java version
 - EzRTP version
 - Relevant config snippets and logs
