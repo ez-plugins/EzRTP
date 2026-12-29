@@ -46,6 +46,7 @@ public final class TeleportExecutor {
     private final RtpStatistics statistics;
     private final TeleportCostCalculator costCalculator;
     private final CountdownManager countdownManager;
+    private final TrailAnimator trails;
     private final LocationFinder locationFinder;
     private final Set<UUID> activeTeleportAttempts = ConcurrentHashMap.newKeySet();
     private volatile PerformanceMonitor performanceMonitor;
@@ -70,6 +71,7 @@ public final class TeleportExecutor {
         this.statistics = statistics;
         this.costCalculator = costCalculator;
         this.countdownManager = countdownManager;
+        this.trails = new TrailAnimator(scheduler);
         this.locationFinder = locationFinder;
 
         this.queueManager.setExecutionHandler(this::teleportQueuedPlayer);
@@ -126,6 +128,7 @@ public final class TeleportExecutor {
             }
 
             handedOff = true;
+            trails.startLoading(player, teleportSettings.getTrailAnimationSettings());
             countdownManager.startCountdown(player, teleportSettings, reason, trackedCallback,
                 () -> performTeleport(player, teleportSettings, reason, trackedCallback, () -> clearActiveAttempt(playerId)));
         } finally {
@@ -158,6 +161,7 @@ public final class TeleportExecutor {
                 clearActiveAttempt(playerId);
             }
         };
+        trails.startLoading(player, teleportSettings.getTrailAnimationSettings());
         performTeleport(player, teleportSettings, reason, callback, trackedCompletionHook);
     }
 
@@ -175,6 +179,7 @@ public final class TeleportExecutor {
 
     private void clearActiveAttempt(UUID playerId) {
         activeTeleportAttempts.remove(playerId);
+        trails.stopLoading(playerId);
     }
 
     /** Uses a ready destination when the pool has one, otherwise searches now. */
@@ -292,6 +297,8 @@ public final class TeleportExecutor {
                         if (tpResult) {
                             resultHandler.handleSuccess(player, finalDestination, result, effectiveSettings,
                                     finalDuration, finalBiome, finalCacheHit, finalCacheChecked, finalValidLocation);
+                            trails.stopLoading(player.getUniqueId());
+                            trails.playLanding(player, finalDestination, effectiveSettings.getTrailAnimationSettings());
                         } else {
                             locationFinder.cacheValidLocation(finalValidLocation, effectiveSettings);
                             if (!effectiveSettings.isSuppressPlayerMessages()) {
@@ -370,6 +377,7 @@ public final class TeleportExecutor {
 
     public void shutdown() {
         countdownManager.shutdown();
+        trails.shutdown();
         queueManager.shutdown();
     }
 

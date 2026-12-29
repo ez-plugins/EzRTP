@@ -10,6 +10,13 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ## [Unreleased]
 
+### Added
+
+- Animated particle trails: a spiral while a teleport is counting down and searching, and a
+  ring where the player arrives. Configure them under `trail-animations` in `rtp.yml`. New
+  installs have them on; an existing `rtp.yml` has no such section, so nothing changes until
+  you add it.
+
 ### Fixed
 
 - Biome pre-cache warm-up took locations out of the cache and put the same ones back, so the

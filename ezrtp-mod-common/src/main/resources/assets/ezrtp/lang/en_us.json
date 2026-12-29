@@ -1,0 +1,19 @@
+{
+  "key.category.ezrtp.main": "EzRTP",
+  "key.ezrtp.rtp": "Random teleport",
+  "ezrtp.countdown": "Teleporting in %s... stand still",
+  "ezrtp.searching": "Searching for a safe spot...",
+  "ezrtp.teleported": "Teleported to %s, %s, %s. Use /rtp back to return.",
+  "ezrtp.cooldown": "You can teleport again in %s seconds.",
+  "ezrtp.busy": "A teleport is already in progress. Use /rtp cancel to stop it.",
+  "ezrtp.cancelled": "Teleport cancelled.",
+  "ezrtp.cancelled_moved": "Teleport cancelled because you moved.",
+  "ezrtp.cancelled_damage": "Teleport cancelled because you took damage.",
+  "ezrtp.nothing_to_cancel": "There is no teleport to cancel.",
+  "ezrtp.failed": "No safe spot found. Please try again.",
+  "ezrtp.failed_biome": "No safe spot found in %s. Try again, or widen the radius in config/ezrtp.json.",
+  "ezrtp.returned": "Returned to where you were.",
+  "ezrtp.no_back": "There is nowhere to go back to.",
+  "ezrtp.reloaded": "Settings reloaded.",
+  "ezrtp.reload_failed": "config/ezrtp.json could not be read. Keeping the current settings."
+}

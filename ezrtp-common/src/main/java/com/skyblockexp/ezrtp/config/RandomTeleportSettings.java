@@ -9,6 +9,7 @@ import com.skyblockexp.ezrtp.config.biome.RareBiomeOptimizationSettings;
 import com.skyblockexp.ezrtp.config.effects.CountdownBossBarSettings;
 import com.skyblockexp.ezrtp.config.effects.CountdownParticleSettings;
 import com.skyblockexp.ezrtp.config.effects.ParticleSettings;
+import com.skyblockexp.ezrtp.config.effects.TrailAnimationSettings;
 import org.bukkit.Material;
 import com.skyblockexp.ezrtp.util.compat.BiomeCompat;
 import org.bukkit.block.Biome;
@@ -40,6 +41,8 @@ public final class RandomTeleportSettings {
     private final OnJoinTeleportSettings onJoinTeleportSettings;
     private final CountdownBossBarSettings countdownBossBarSettings;
     private final CountdownParticleSettings countdownParticleSettings;
+    // Set after construction by the factory and copy methods, to spare the long constructors.
+    private TrailAnimationSettings trailAnimationSettings = TrailAnimationSettings.disabled();
     private final double teleportCost;
     private final int countdownSeconds;
     private final boolean countdownChatMessagesEnabled;
@@ -274,8 +277,10 @@ public final class RandomTeleportSettings {
      * Returns a new {@link RandomTeleportSettings} identical to this one, except with the given world name.
      * Used to resolve {@code world: auto} to the player's actual current world at teleport time.
      */
+    public TrailAnimationSettings getTrailAnimationSettings() { return trailAnimationSettings; }
+
     public RandomTeleportSettings withWorldName(String newWorldName) {
-        return new RandomTeleportSettings(
+        RandomTeleportSettings copy = new RandomTeleportSettings(
                 configSection, newWorldName, centerX, centerZ, minimumRadius, maximumRadius,
                 maxAttempts, useWorldBorderRadius, unsafeBlocks,
                 messages, particleSettings, onJoinTeleportSettings,
@@ -288,10 +293,12 @@ public final class RandomTeleportSettings {
                 searchPattern, chunkyIntegrationSettings, suppressPlayerMessages,
                 cancelOnMove, cancelDistance, warnDistance, pvpTagIntegrationSettings, heatmapEnabled,
                 ezCountdownIntegrationSettings);
+        copy.trailAnimationSettings = trailAnimationSettings;
+        return copy;
     }
 
     public RandomTeleportSettings withSuppressPlayerMessages(boolean suppress) {
-        return new RandomTeleportSettings(
+        RandomTeleportSettings copy = new RandomTeleportSettings(
                 configSection, worldName, centerX, centerZ, minimumRadius, maximumRadius,
                 maxAttempts, useWorldBorderRadius, unsafeBlocks,
                 messages, particleSettings, onJoinTeleportSettings,
@@ -304,6 +311,8 @@ public final class RandomTeleportSettings {
                 searchPattern, chunkyIntegrationSettings, suppress,
                 cancelOnMove, cancelDistance, warnDistance, pvpTagIntegrationSettings, heatmapEnabled,
                 ezCountdownIntegrationSettings);
+        copy.trailAnimationSettings = trailAnimationSettings;
+        return copy;
     }
 
     public static RandomTeleportSettings fromConfiguration(ConfigurationSection section, java.util.logging.Logger logger) {
@@ -462,7 +471,7 @@ public final class RandomTeleportSettings {
                         countdownSection != null ? countdownSection.getConfigurationSection("ezcountdown") : null,
                         logger);
 
-        return new RandomTeleportSettings(section, worldName, centerX, centerZ, minRadius, maxRadius, maxAttempts, useWorldBorder, unsafeBlocks,
+        RandomTeleportSettings result = new RandomTeleportSettings(section, worldName, centerX, centerZ, minRadius, maxRadius, maxAttempts, useWorldBorder, unsafeBlocks,
             messages, particleSettings, onJoinTeleportSettings, countdownBossBarSettings, countdownParticleSettings,
             teleportCost, countdownSeconds, countdownChatMessagesEnabled, debugRejectionLogging, minY, maxY,
             biomeInclude, biomeExclude,
@@ -484,6 +493,10 @@ public final class RandomTeleportSettings {
             pvpTagIntegrationSettings,
             heatmapEnabled,
             ezCountdownIntegrationSettings);
+        result.trailAnimationSettings = TrailAnimationSettings.fromConfiguration(
+                section.getConfigurationSection("trail-animations"), logger,
+                null);
+        return result;
     }
 
     public static RandomTeleportSettings fromConfiguration(ConfigurationSection section, java.util.logging.Logger logger, RandomTeleportSettings fallback) {
@@ -658,7 +671,7 @@ public final class RandomTeleportSettings {
                             : EzCountdownIntegrationSettings.disabled();
         }
 
-        return new RandomTeleportSettings(section, worldName, centerX, centerZ, minRadius, maxRadius, maxAttempts,
+        RandomTeleportSettings result = new RandomTeleportSettings(section, worldName, centerX, centerZ, minRadius, maxRadius, maxAttempts,
                 useWorldBorder, unsafeBlocks, messages, particleSettings, onJoinTeleportSettings, countdownBossBarSettings,
                 countdownParticleSettings, teleportCost, countdownSeconds, countdownChatMessagesEnabled, debugRejectionLogging, minY, maxY,
                 biomeInclude, biomeExclude,
@@ -680,6 +693,10 @@ public final class RandomTeleportSettings {
                 pvpTagIntegrationSettings,
                 heatmapEnabled,
                 ezCountdownIntegrationSettings);
+        result.trailAnimationSettings = TrailAnimationSettings.fromConfiguration(
+                section.getConfigurationSection("trail-animations"), logger,
+                fallback != null ? fallback.trailAnimationSettings : null);
+        return result;
     }
     public int getCountdownSeconds() {
         return countdownSeconds;

@@ -373,3 +373,41 @@ Set to `true` to log every rejected candidate location with the reason why it wa
 rejected (wrong biome, unsafe block, inside a claim, etc.). Useful when tuning
 biome filters or safety settings. Disable on production servers as it generates
 a lot of output.
+
+## Trail animations
+
+Animated particle trails, separate from the countdown ring (`countdown.particles`) and the
+arrival burst (`particles`). Without this section both trails are off.
+
+```yaml
+trail-animations:
+  loading:
+    enabled: true
+    particle: ELECTRIC_SPARK
+    strands: 3
+    radius: 0.9
+    height: 2.0
+  landing:
+    enabled: true
+    particle: ELECTRIC_SPARK
+    radius: 2.5
+    delay-ticks: 40
+    duration-ticks: 30
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `loading.enabled` | `false` | Spiral around the player during the countdown and the search. |
+| `loading.strands` | `3` | Number of spiral strands, 1 to 6. |
+| `loading.radius` | `0.9` | Width of the spiral in blocks. |
+| `loading.height` | `2.0` | Height of the spiral in blocks. |
+| `landing.enabled` | `false` | Ring and rising spiral where the player arrives. |
+| `landing.radius` | `2.5` | Final radius of the ring in blocks. |
+| `landing.duration-ticks` | `30` | Length of the animation; 20 ticks is one second. |
+| `landing.delay-ticks` | `40` | Wait after arriving, while the new terrain loads. |
+| `particle` | `END_ROD` | Bukkit particle name, per trail. Particles needing data are not supported. |
+
+Spectators get no trails.
+
+To stay cheap, a loading trail sends two particles per strand every other tick, and at most 32
+players show one at a time. Trails run after the `/rtp` logic and never delay the location search.

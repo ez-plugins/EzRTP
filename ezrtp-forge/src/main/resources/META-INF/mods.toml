@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[68,)"
+license="MIT"
+issueTrackerURL="https://github.com/ez-plugins/EzRTP/issues"
+
+[[mods]]
+modId="ezrtp"
+version="${version}"
+displayName="EzRTP Singleplayer"
+logoFile="assets/ezrtp/icon.png"
+authors="EzPlugins"
+# Players with this mod can join servers that do not have it.
+displayTest="IGNORE_ALL_VERSION"
+description='''Safe random teleport for singleplayer and LAN worlds.'''
+
+[[dependencies.ezrtp]]
+    modId="forge"
+    mandatory=true
+    versionRange="[68,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.ezrtp]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[26.4.1,27)"
+    ordering="NONE"
+    side="BOTH"
