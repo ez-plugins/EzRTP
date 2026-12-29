@@ -214,6 +214,11 @@ public final class RandomTeleportService implements com.skyblockexp.ezrtp.api.Te
         return locationFinder.generateSafeLocationForCache(world, teleportSettings);
     }
 
+    /** Like {@link #generateSafeLocationForCache}, but never takes the result from the cache. */
+    public CompletableFuture<Location> generateFreshLocationForCache(World world, RandomTeleportSettings teleportSettings) {
+        return locationFinder.generateFreshLocationForCache(world, teleportSettings);
+    }
+
     public void teleportPlayer(@NotNull Player player, @NotNull TeleportReason reason) {
         teleportExecutor.teleportPlayer(player, reason);
     }

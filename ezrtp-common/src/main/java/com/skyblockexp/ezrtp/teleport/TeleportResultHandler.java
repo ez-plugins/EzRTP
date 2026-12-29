@@ -193,7 +193,7 @@ public final class TeleportResultHandler {
             return;
         }
 
-        locationFinder.generateSafeLocationForCache(world, teleportSettings).thenAccept(location -> {
+        locationFinder.generateFreshLocationForCache(world, teleportSettings).thenAccept(location -> {
             if (location != null) {
                 locationFinder.cacheValidLocation(location, teleportSettings);
             }

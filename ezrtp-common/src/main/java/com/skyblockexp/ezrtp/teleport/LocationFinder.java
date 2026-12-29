@@ -125,6 +125,15 @@ public final class LocationFinder {
      * Finds a safe location asynchronously, checking cache first.
      */
     public CompletableFuture<SearchResult> findSafeLocationAsync(World world, RandomTeleportSettings currentSettings) {
+        return findSafeLocationAsync(world, currentSettings, false);
+    }
+
+    /**
+     * @param cacheFill true when the search exists to add to the biome cache: it must not take
+     *     its result from that cache, and its failures are not teleport failures.
+     */
+    private CompletableFuture<SearchResult> findSafeLocationAsync(
+            World world, RandomTeleportSettings currentSettings, boolean cacheFill) {
         if (world == null || currentSettings == null) {
             return CompletableFuture.completedFuture(new SearchResult(Optional.empty(), false, false, false, false, false, SearchLimitType.NONE));
         }
@@ -134,6 +143,9 @@ public final class LocationFinder {
         if (chunkyWarmupCoordinator != null && !chunkyWarmupCoordinator.hasSufficientMemory()) {
             plugin.getLogger().warning(String.format("Low memory detected (%dMB free), using cache-only mode", freeMemoryMb));
             boolean cacheChecked = false;
+            if (cacheFill) {
+                return CompletableFuture.completedFuture(new SearchResult(Optional.empty(), false, false, false, false, false, SearchLimitType.NONE));
+            }
             // Try cache-only search first
             if (biomeCache.isEnabled() && LocationValidator.hasBiomeFilters(currentSettings)) {
                 cacheChecked = true;
@@ -171,17 +183,17 @@ public final class LocationFinder {
             }
         }
 
-        if (biomeCache.isEnabled() && LocationValidator.hasBiomeFilters(currentSettings)) {
+        if (!cacheFill && biomeCache.isEnabled() && LocationValidator.hasBiomeFilters(currentSettings)) {
             Location cachedLocation = biomeCache.get(world, currentSettings.getBiomeInclude(), currentSettings.getBiomeExclude());
             if (cachedLocation != null) {
                 RandomTeleportSettings searchSettings = adjustedSettings;
                 return validateCached(world, cachedLocation, currentSettings).thenCompose(valid -> valid
                         ? CompletableFuture.completedFuture(cacheHit(cachedLocation))
-                        : search(world, searchSettings, true));
+                        : search(world, searchSettings, true, false));
             }
-            return search(world, adjustedSettings, true);
+            return search(world, adjustedSettings, true, false);
         }
-        return search(world, adjustedSettings, false);
+        return search(world, adjustedSettings, false, cacheFill);
     }
 
     private static SearchResult cacheHit(Location location) {
@@ -234,9 +246,10 @@ public final class LocationFinder {
 
     private CompletableFuture<SearchResult> search(World world,
                                                    RandomTeleportSettings adjustedSettings,
-                                                   boolean cacheChecked) {
+                                                   boolean cacheChecked,
+                                                   boolean cacheFill) {
         logSearchStart(world, adjustedSettings);
-        SearchContext searchContext = new SearchContext(adjustedSettings.getBiomeSearchSettings(), isRareSearch(adjustedSettings));
+        SearchContext searchContext = new SearchContext(adjustedSettings.getBiomeSearchSettings(), isRareSearch(adjustedSettings), cacheFill);
         // When async-mode is false, serialise this search through the dedicated single-thread executor
         // so competing searches do not saturate the common fork-join pool.
         if (!adjustedSettings.getBiomeSearchSettings().isAsyncMode() && biomeFilterExecutor != null) {
@@ -255,7 +268,21 @@ public final class LocationFinder {
         return attemptFindLocation(world, adjustedSettings, 0, false, searchContext, cacheChecked);
     }
 
+    /** Finds a location, taking it from the biome cache when one is there. */
     public CompletableFuture<Location> generateSafeLocationForCache(World world, RandomTeleportSettings teleportSettings) {
+        return generateLocation(world, teleportSettings, false);
+    }
+
+    /**
+     * Searches the world for a location to add to the biome cache. Never takes one out of the
+     * cache, which would hand the same spot straight back to it.
+     */
+    public CompletableFuture<Location> generateFreshLocationForCache(World world, RandomTeleportSettings teleportSettings) {
+        return generateLocation(world, teleportSettings, true);
+    }
+
+    private CompletableFuture<Location> generateLocation(
+            World world, RandomTeleportSettings teleportSettings, boolean cacheFill) {
         if (world == null || teleportSettings == null) {
             return CompletableFuture.completedFuture(null);
         }
@@ -284,7 +311,7 @@ public final class LocationFinder {
             }
         }
 
-        return findSafeLocationAsync(world, adjustedSettings).thenApply(result ->
+        return findSafeLocationAsync(world, adjustedSettings, cacheFill).thenApply(result ->
             result != null && result.location().isPresent() ? result.location().get() : null
         );
     }
@@ -310,12 +337,14 @@ public final class LocationFinder {
             boolean noValidBiome = rejectedForBiome
                     && (!currentSettings.getBiomeInclude().isEmpty() || !currentSettings.getBiomeExclude().isEmpty());
 
-            statistics.recordTimeoutFailure();
-            if (noValidBiome && !currentSettings.getBiomeInclude().isEmpty()) {
+            if (!context.cacheFill) {
+                statistics.recordTimeoutFailure();
+            }
+            if (!context.cacheFill && noValidBiome && !currentSettings.getBiomeInclude().isEmpty()) {
                 currentSettings.getBiomeInclude().forEach(statistics::recordBiomeFailure);
             }
 
-            if (currentSettings.isEnableFallbackToCache() && biomeCache.isEnabled()) {
+            if (!context.cacheFill && currentSettings.isEnableFallbackToCache() && biomeCache.isEnabled()) {
                 boolean attemptedCacheLookup = true;
                 Location cachedLocation = getFallbackCachedLocation(world, currentSettings, false);
                 if (cachedLocation != null) {
@@ -925,7 +954,9 @@ public final class LocationFinder {
                                                                RandomTeleportSettings currentSettings,
                                                                SearchContext context,
                                                                boolean cacheChecked) {
-        statistics.recordTimeoutFailure();
+        if (!context.cacheFill) {
+            statistics.recordTimeoutFailure();
+        }
         SearchLimitType limitType = context.getLimitType();
         boolean noValidBiome = limitType == SearchLimitType.BIOME_REJECTIONS;
         BiomeSearchSettings searchSettings = context.getSettings();
@@ -935,7 +966,7 @@ public final class LocationFinder {
         boolean cacheFailoverProducedLocation = false;
 
         BiomeSearchSettings.FailoverMode mode = searchSettings.getFailoverMode();
-        if (mode == BiomeSearchSettings.FailoverMode.CACHE && biomeCache.isEnabled()) {
+        if (!context.cacheFill && mode == BiomeSearchSettings.FailoverMode.CACHE && biomeCache.isEnabled()) {
             cacheFailoverAttempted = true;
             cacheChecked = true;
             Location cachedLocation = getFallbackCachedLocation(world, currentSettings, false);
@@ -954,7 +985,7 @@ public final class LocationFinder {
         logLimitDebug(world, currentSettings, context, limitType, elapsedMillis, effectiveAttemptLimit,
                 searchSettings, cacheFailoverAttempted, cacheFailoverProducedLocation);
         statistics.recordBiomeRejectionCount(context.getBiomeRejections());
-        if (limitType == SearchLimitType.BIOME_REJECTIONS) {
+        if (!context.cacheFill && limitType == SearchLimitType.BIOME_REJECTIONS) {
             statistics.recordBiomeFilterTimeout();
         }
 
@@ -1133,8 +1164,10 @@ public final class LocationFinder {
         private volatile UnsafeLocationCause emptyCause;
         private volatile ColumnBounds bounds;
         private final boolean rareSearch;
+        private final boolean cacheFill;
 
-        private SearchContext(BiomeSearchSettings settings, boolean rareSearch) {
+        private SearchContext(BiomeSearchSettings settings, boolean rareSearch, boolean cacheFill) {
+            this.cacheFill = cacheFill;
             this.settings = settings != null ? settings : BiomeSearchSettings.defaults();
             this.startTime = System.currentTimeMillis();
             this.rareSearch = rareSearch;

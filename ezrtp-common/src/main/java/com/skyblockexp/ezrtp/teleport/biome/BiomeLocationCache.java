@@ -425,19 +425,19 @@ public final class BiomeLocationCache {
                 );
             } else {
                 plugin.getLogger().info(String.format(
-                    "[BiomeCache] Warmed up %d locations for world '%s'",
-                    warmupSize, world.getName()
+                    "[BiomeCache] Warm-up finished for world '%s': %d searches run, %d locations cached",
+                    world.getName(), warmupSize, getAllLocations(world.getName()).size()
                 ));
             }
         });
     }
     
     /**
-     * Generates a single safe location for cache warmup.
-     * Calls the onSuccess callback when a location is successfully cached.
+     * Runs one warm-up search and caches what it finds. Calls onDone whether or not the search
+     * found anything, so one miss does not end the warm-up.
      */
     private void warmupAttempt(World world, com.skyblockexp.ezrtp.config.RandomTeleportSettings settings,
-                              RandomTeleportService teleportService, Runnable onSuccess) {
+                              RandomTeleportService teleportService, Runnable onDone) {
         // Check memory before attempting warmup
         long freeMemoryMb = HeapHeadroom.availableBytes() / (1024L * 1024L);
         
@@ -454,28 +454,27 @@ public final class BiomeLocationCache {
             world.getName(), freeMemoryMb
         ));
         
-        // Use the teleport service to generate a safe location for caching
-        teleportService.generateSafeLocationForCache(world, settings).thenAccept(location -> {
+        teleportService.generateFreshLocationForCache(world, settings).whenComplete((location, error) -> {
             if (location != null) {
                 cache(location);
                 plugin.getLogger().fine(String.format(
                     "[BiomeCache] Successfully cached location at %s in world '%s'",
                     location.toString(), world.getName()
                 ));
-                // Run the success callback on the main thread
-                try {
-                    effectiveScheduler().executeGlobal(onSuccess);
-                } catch (IllegalStateException ex) {
-                    // Plugin is shutting down, log warning to indicate warmup was interrupted
-                    if (plugin.isEnabled()) {
-                        plugin.getLogger().warning("[BiomeCache] Warmup interrupted - plugin may be shutting down");
-                    }
-                }
             } else {
                 plugin.getLogger().fine(String.format(
-                    "[BiomeCache] Failed to generate warmup location for world '%s'",
-                    world.getName()
+                    "[BiomeCache] Failed to generate warmup location for world '%s'%s",
+                    world.getName(), error != null ? ": " + error : ""
                 ));
+            }
+            // Continue the warm-up on the main thread
+            try {
+                effectiveScheduler().executeGlobal(onDone);
+            } catch (IllegalStateException ex) {
+                // Plugin is shutting down, log warning to indicate warmup was interrupted
+                if (plugin.isEnabled()) {
+                    plugin.getLogger().warning("[BiomeCache] Warmup interrupted - plugin may be shutting down");
+                }
             }
         });
     }
