@@ -20,5 +20,6 @@ The jar is written to `build/libs/ezrtp-forge-<version>.jar`.
 2. Push a `forge-vX.Y.Z` tag, or run the **Forge Release** workflow with that version.
 
 The workflow builds and tests the mod, creates a GitHub release and uploads the jar to the
-`ezrtp-singleplayer` Modrinth project. That project has to exist first, and the repository
-needs the `MODRINTH_TOKEN` secret.
+[EzRTP Modrinth page](https://modrinth.com/plugin/ezplugins-ezrtp), next to the plugin. It
+needs the `MODRINTH_TOKEN` secret. Running it again for a released version uploads that
+release's jar.

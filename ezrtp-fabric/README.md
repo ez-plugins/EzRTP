@@ -27,4 +27,5 @@ To try the mod in a development client:
 
 1. Set `version` in `gradle.properties` and add the changes to `CHANGELOG.md`.
 2. Run `./gradlew build`.
-3. Upload the jar to the Modrinth project described in [modrinth/](modrinth/).
+3. Upload the jar to the [EzRTP Modrinth page](https://modrinth.com/plugin/ezplugins-ezrtp), as
+   described in [modrinth/](modrinth/project.md).

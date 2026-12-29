@@ -1,12 +1,15 @@
-# EzRTP Singleplayer
+## Singleplayer mod (Fabric and Forge)
 
 Want a fresh start, new terrain or a particular biome without walking for an hour?
 Type `/rtp` and you are there.
 
-EzRTP Singleplayer is a random teleport mod for your own worlds. It works with cheats
+The files tagged Fabric or Forge are EzRTP Singleplayer, a random teleport mod for your own worlds. It works with cheats
 turned off, so you don't have to change your world's settings to use it.
 
-## Features
+The mod is separate from the plugin: it has no GUI menu, economy costs or claim protection,
+and its settings are its own.
+
+### Features
 
 - **Safe landings.** No lava, water, fire, cactus, powder snow or treetops, and never on
   top of the Nether roof or over the End void.
@@ -18,7 +21,7 @@ turned off, so you don't have to change your world's settings to use it.
 - **Optional hotkey.** Bind "Random teleport" under Options, Controls.
 - **No new content.** The mod adds no blocks or items, so you can remove it at any time.
 
-## Commands
+### Commands
 
 | Command | What it does |
 | --- | --- |
@@ -28,7 +31,7 @@ turned off, so you don't have to change your world's settings to use it.
 | `/rtp cancel` | Stop a teleport that is still pending |
 | `/rtp reload` | Re-read the config file |
 
-## Settings
+### Settings
 
 Edit `config/ezrtp.json`, then run `/rtp reload`.
 
@@ -46,17 +49,16 @@ Edit `config/ezrtp.json`, then run `/rtp reload`.
 Default distances are 500 to 5000 blocks in the Overworld, 100 to 1000 in the Nether and
 1000 to 3000 in the End.
 
-## Good to know
+### Good to know
 
 - Biome teleport only looks inside your radius. If the biome is rare, raise `maxRadius`.
 - Cave biomes can't be targeted, and ocean biomes usually have no dry place to stand.
 - The cooldown and `/rtp back` reset when you close the world.
 - The mod has no permissions: in a LAN world, every player can use `/rtp`.
 
-## Requirements
+### Requirements
 
 Minecraft 26.4.1 and Java 25, with either Fabric Loader and Fabric API, or Forge.
 
-Running a server? The mod adds no command there. Use the
-[EzRTP plugin](https://modrinth.com/plugin/ezplugins-ezrtp) for Bukkit, Paper, Spigot,
-Purpur and Folia instead.
+Running a server? The mod adds no command there. Use the plugin files, for Bukkit, Paper,
+Spigot, Purpur and Folia.

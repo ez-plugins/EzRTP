@@ -86,24 +86,35 @@ jobs:
           fi
 
       # --latest=false keeps the plugin release marked as latest; its update checker reads that.
-      - name: Create GitHub Release
+      # On a re-run the published jar is fetched back, so GitHub and Modrinth get the same file.
+      - name: Create GitHub Release, or reuse the existing one
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          gh release create "${{ steps.meta.outputs.tag }}" \
-            --latest=false \
-            --title "EzRTP Singleplayer (Forge) ${{ steps.meta.outputs.version }}" \
-            --notes-file release-notes.md \
-            "ezrtp-forge/build/libs/ezrtp-forge-${{ steps.meta.outputs.version }}.jar"
+          JAR="ezrtp-forge-${VERSION}.jar"
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release download "${TAG}" --pattern "${JAR}" --dir ezrtp-forge/build/libs --clobber
+          else
+            gh release create "${TAG}" \
+              --latest=false \
+              --title "EzRTP Singleplayer (Forge) ${VERSION}" \
+              --notes-file release-notes.md \
+              "ezrtp-forge/build/libs/${JAR}"
+          fi
 
+      # The mod shares the plugin's project. The plugin's update checker asks only for plugin
+      # loaders, so these uploads never show up there as a plugin update.
       - name: Release to Modrinth
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          modrinth-id: ezrtp-singleplayer
+          modrinth-id: ezplugins-ezrtp
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           name: "EzRTP Singleplayer ${{ steps.meta.outputs.version }} (Forge)"
           version: "${{ steps.meta.outputs.version }}+forge"
           version-type: release
+          modrinth-featured: false
           files: ezrtp-forge/build/libs/ezrtp-forge-${{ steps.meta.outputs.version }}.jar
           game-versions: "${{ steps.meta.outputs.minecraft }}"
           loaders: forge
