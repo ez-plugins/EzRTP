@@ -3,7 +3,7 @@
 Want a fresh start, new terrain or a particular biome without walking for an hour?
 Type `/rtp` and you are there.
 
-The files tagged Fabric or Forge are EzRTP Singleplayer, a random teleport mod for your own worlds. It works with cheats
+The files tagged Fabric and Forge are EzRTP Singleplayer, a random teleport mod for your own worlds. It works with cheats
 turned off, so you don't have to change your world's settings to use it.
 
 The mod is separate from the plugin: it has no GUI menu, economy costs or claim protection,
@@ -58,7 +58,8 @@ Default distances are 500 to 5000 blocks in the Overworld, 100 to 1000 in the Ne
 
 ### Requirements
 
-Minecraft 26.4.1 and Java 25, with either Fabric Loader and Fabric API, or Forge.
+Minecraft 26.4 or 26.4.1 and Java 25, with either Fabric Loader and Fabric API, or Forge. One
+jar serves both loaders.
 
 Running a server? The mod adds no command there. Use the plugin files, for Bukkit, Paper,
 Spigot, Purpur and Folia.

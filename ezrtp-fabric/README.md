@@ -25,7 +25,5 @@ To try the mod in a development client:
 
 ## Releasing
 
-1. Set `version` in `gradle.properties` and add the changes to `CHANGELOG.md`.
-2. Run `./gradlew build`.
-3. Upload the jar to the [EzRTP Modrinth page](https://modrinth.com/plugin/ezplugins-ezrtp), as
-   described in [modrinth/](modrinth/project.md).
+The Fabric build is released inside the combined jar; see
+[ezrtp-universal](../ezrtp-universal/README.md).

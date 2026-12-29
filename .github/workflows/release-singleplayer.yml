@@ -1,11 +1,11 @@
-name: Forge Release
+name: Singleplayer Release
 
-# Releases the Forge build of EzRTP Singleplayer. Fires on forge-vX.Y.Z tags, or manually.
-# Plugin releases use vX.Y.Z tags and release.yml.
+# Releases EzRTP Singleplayer: one jar for Fabric and Forge. Fires on singleplayer-vX.Y.Z tags,
+# or manually. Plugin releases use vX.Y.Z tags and release.yml.
 on:
   push:
     tags:
-      - 'forge-v[0-9]*.[0-9]*.[0-9]*'
+      - 'singleplayer-v[0-9]*.[0-9]*.[0-9]*'
   workflow_dispatch:
     inputs:
       version:
@@ -13,11 +13,11 @@ on:
         required: true
 
 concurrency:
-  group: release-forge
+  group: release-singleplayer
 
 jobs:
   release:
-    name: Forge Release
+    name: Singleplayer Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -35,15 +35,13 @@ jobs:
           INPUT_VERSION: ${{ github.event.inputs.version }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VERSION="${INPUT_VERSION:-${REF_NAME#forge-v}}"
+          VERSION="${INPUT_VERSION:-${REF_NAME#singleplayer-v}}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::'${VERSION}' is not a version like 1.0.0"
             exit 1
           fi
-          MINECRAFT=$(sed -n 's/^minecraft_version=//p' ezrtp-forge/gradle.properties)
           echo "version=${VERSION}"     >> "$GITHUB_OUTPUT"
-          echo "tag=forge-v${VERSION}"  >> "$GITHUB_OUTPUT"
-          echo "minecraft=${MINECRAFT}" >> "$GITHUB_OUTPUT"
+          echo "tag=singleplayer-v${VERSION}"  >> "$GITHUB_OUTPUT"
 
       # Before anything is built or tagged: no notes, no release.
       - name: Extract changelog for this version
@@ -54,9 +52,9 @@ jobs:
             '/^## / && p { exit }
              $0 == hdr { p=1; next }
              p { print }' \
-            ezrtp-forge/CHANGELOG.md > release-notes.md
+            ezrtp-universal/CHANGELOG.md > release-notes.md
           if ! grep -q '[^[:space:]]' release-notes.md; then
-            echo "::error::ezrtp-forge/CHANGELOG.md has no '## ${VERSION}' section"
+            echo "::error::ezrtp-universal/CHANGELOG.md has no '## ${VERSION}' section"
             exit 1
           fi
           cat release-notes.md
@@ -70,9 +68,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build and test
+      - name: Build and test Fabric
+        working-directory: ezrtp-fabric
+        run: ./gradlew build -Pversion="${{ steps.meta.outputs.version }}"
+
+      - name: Build and test Forge
         working-directory: ezrtp-forge
         run: ./gradlew build -Pversion="${{ steps.meta.outputs.version }}"
+
+      - name: Merge into one jar
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p ezrtp-universal/build
+          python3 ezrtp-universal/merge.py \
+            "ezrtp-fabric/build/libs/ezrtp-fabric-${VERSION}.jar" \
+            "ezrtp-forge/build/libs/ezrtp-forge-${VERSION}.jar" \
+            "ezrtp-universal/build/ezrtp-singleplayer-${VERSION}.jar"
 
       - name: Create and push tag if missing
         env:
@@ -93,15 +105,15 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          JAR="ezrtp-forge-${VERSION}.jar"
+          JAR="ezrtp-singleplayer-${VERSION}.jar"
           if gh release view "${TAG}" > /dev/null 2>&1; then
-            gh release download "${TAG}" --pattern "${JAR}" --dir ezrtp-forge/build/libs --clobber
+            gh release download "${TAG}" --pattern "${JAR}" --dir ezrtp-universal/build --clobber
           else
             gh release create "${TAG}" \
               --latest=false \
-              --title "EzRTP Singleplayer (Forge) ${VERSION}" \
+              --title "EzRTP Singleplayer ${VERSION}" \
               --notes-file release-notes.md \
-              "ezrtp-forge/build/libs/${JAR}"
+              "ezrtp-universal/build/${JAR}"
           fi
 
       # The mod shares the plugin's project. The plugin's update checker asks only for plugin
@@ -111,11 +123,18 @@ jobs:
         with:
           modrinth-id: ezplugins-ezrtp
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          name: "EzRTP Singleplayer ${{ steps.meta.outputs.version }} (Forge)"
-          version: "${{ steps.meta.outputs.version }}+forge"
+          name: "EzRTP Singleplayer ${{ steps.meta.outputs.version }}"
+          version: "${{ steps.meta.outputs.version }}+singleplayer"
           version-type: release
           modrinth-featured: false
-          files: ezrtp-forge/build/libs/ezrtp-forge-${{ steps.meta.outputs.version }}.jar
-          game-versions: "${{ steps.meta.outputs.minecraft }}"
-          loaders: forge
+          files: ezrtp-universal/build/ezrtp-singleplayer-${{ steps.meta.outputs.version }}.jar
+          loaders: |
+            fabric
+            forge
+          game-versions: |
+            26.4
+            26.4.1
+          java: 25
+          # Fabric needs Fabric API, Forge does not, and Modrinth cannot say that per loader.
+          dependencies: fabric-api(optional)
           changelog-file: release-notes.md
