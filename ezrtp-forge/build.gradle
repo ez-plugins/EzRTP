@@ -1,0 +1,76 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+base {
+    archivesName = 'ezrtp-forge'
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+        }
+        register('client')
+        register('server') {
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+// Code shared with the Fabric build, plus the one plain-Java file shared with the plugin.
+def pluginSources = tasks.register('pluginSources', Sync) {
+    from '../ezrtp-common/src/main/java'
+    include 'com/skyblockexp/ezrtp/effects/TrailShapes.java'
+    into layout.buildDirectory.dir('plugin-sources')
+}
+
+sourceSets {
+    main {
+        java.srcDir '../ezrtp-mod-common/src/main/java'
+        java.srcDir pluginSources
+        resources.srcDir '../ezrtp-mod-common/src/main/resources'
+    }
+    test {
+        java.srcDir '../ezrtp-mod-common/src/test/java'
+    }
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    def version = project.version
+    inputs.property 'version', version
+
+    filesMatching('META-INF/mods.toml') {
+        expand 'version': version
+    }
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    from('../LICENSE')
+}

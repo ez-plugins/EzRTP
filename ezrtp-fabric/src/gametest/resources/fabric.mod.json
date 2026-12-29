@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "ezrtp-gametest",
+  "version": "1.0.0",
+  "name": "EzRTP game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["com.skyblockexp.ezrtp.fabric.gametest.EzRtpGameTest"]
+  }
+}

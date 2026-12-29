@@ -1,0 +1,5 @@
+.gradle/
+build/
+run/
+# The wrapper jar is needed to build, unlike other jars.
+!gradle/wrapper/gradle-wrapper.jar

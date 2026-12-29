@@ -1,0 +1,80 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        ezrtp {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'ezrtp-gametest'
+        enableClientGameTests = false
+        eula = true
+    }
+}
+
+// Code shared with the Forge build, plus the one plain-Java file shared with the plugin.
+def pluginSources = tasks.register('pluginSources', Sync) {
+    from '../ezrtp-common/src/main/java'
+    include 'com/skyblockexp/ezrtp/effects/TrailShapes.java'
+    into layout.buildDirectory.dir('plugin-sources')
+}
+
+sourceSets {
+    main {
+        java.srcDir '../ezrtp-mod-common/src/main/java'
+        java.srcDir pluginSources
+        resources.srcDir '../ezrtp-mod-common/src/main/resources'
+    }
+    test {
+        java.srcDir '../ezrtp-mod-common/src/test/java'
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    def version = project.version
+    inputs.property 'version', version
+
+    filesMatching('fabric.mod.json') {
+        expand 'version': version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+base {
+    archivesName = 'ezrtp-fabric'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    from('../LICENSE')
+}

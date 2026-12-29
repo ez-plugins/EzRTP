@@ -1,0 +1,110 @@
+name: Forge Release
+
+# Releases the Forge build of EzRTP Singleplayer. Fires on forge-vX.Y.Z tags, or manually.
+# Plugin releases use vX.Y.Z tags and release.yml.
+on:
+  push:
+    tags:
+      - 'forge-v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 1.0.0)'
+        required: true
+
+concurrency:
+  group: release-forge
+
+jobs:
+  release:
+    name: Forge Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Inputs and ref names go through the environment so they are never parsed as shell code.
+      - name: Resolve version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${INPUT_VERSION:-${REF_NAME#forge-v}}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'${VERSION}' is not a version like 1.0.0"
+            exit 1
+          fi
+          MINECRAFT=$(sed -n 's/^minecraft_version=//p' ezrtp-forge/gradle.properties)
+          echo "version=${VERSION}"     >> "$GITHUB_OUTPUT"
+          echo "tag=forge-v${VERSION}"  >> "$GITHUB_OUTPUT"
+          echo "minecraft=${MINECRAFT}" >> "$GITHUB_OUTPUT"
+
+      # Before anything is built or tagged: no notes, no release.
+      - name: Extract changelog for this version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          awk -v hdr="## ${VERSION}" \
+            '/^## / && p { exit }
+             $0 == hdr { p=1; next }
+             p { print }' \
+            ezrtp-forge/CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::ezrtp-forge/CHANGELOG.md has no '## ${VERSION}' section"
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build and test
+        working-directory: ezrtp-forge
+        run: ./gradlew build -Pversion="${{ steps.meta.outputs.version }}"
+
+      - name: Create and push tag if missing
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if ! git rev-parse --verify --quiet "refs/tags/${TAG}" > /dev/null; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag "${TAG}"
+            git push origin "${TAG}"
+          fi
+
+      # --latest=false keeps the plugin release marked as latest; its update checker reads that.
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            --latest=false \
+            --title "EzRTP Singleplayer (Forge) ${{ steps.meta.outputs.version }}" \
+            --notes-file release-notes.md \
+            "ezrtp-forge/build/libs/ezrtp-forge-${{ steps.meta.outputs.version }}.jar"
+
+      - name: Release to Modrinth
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ezrtp-singleplayer
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          name: "EzRTP Singleplayer ${{ steps.meta.outputs.version }} (Forge)"
+          version: "${{ steps.meta.outputs.version }}+forge"
+          version-type: release
+          files: ezrtp-forge/build/libs/ezrtp-forge-${{ steps.meta.outputs.version }}.jar
+          game-versions: "${{ steps.meta.outputs.minecraft }}"
+          loaders: forge
+          changelog-file: release-notes.md

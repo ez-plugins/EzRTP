@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "ezrtp",
+  "version": "${version}",
+  "name": "EzRTP Singleplayer",
+  "description": "Safe random teleport for singleplayer and LAN worlds.",
+  "authors": ["EzPlugins"],
+  "contact": {
+    "sources": "https://github.com/ez-plugins/EzRTP",
+    "issues": "https://github.com/ez-plugins/EzRTP/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/ezrtp/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.skyblockexp.ezrtp.fabric.EzRtpMod"],
+    "client": ["com.skyblockexp.ezrtp.fabric.client.EzRtpClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

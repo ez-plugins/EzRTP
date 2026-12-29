@@ -269,6 +269,29 @@ particles:
   extra: 0.0
   force: false
 
+# Animated trails. Leaving this section out keeps both trails off, so configs from before
+# 3.8.0 behave as they did. Particles that need extra data, such as DUST, are not supported.
+trail-animations:
+  # Spiral around the player during the countdown and the search.
+  loading:
+    enabled: true
+    # Short-lived particles give the cleanest trail. ELECTRIC_SPARK needs Minecraft 1.17+;
+    # older servers use END_ROD instead.
+    particle: ELECTRIC_SPARK
+    # Number of strands (1-6).
+    strands: 3
+    radius: 0.9
+    height: 2.0
+  # Ring and rising spiral where the player arrives.
+  landing:
+    enabled: true
+    particle: ELECTRIC_SPARK
+    radius: 2.5
+    # Wait before playing, so the player's game has loaded the new terrain.
+    delay-ticks: 40
+    # Length of the animation in ticks (20 = one second).
+    duration-ticks: 30
+
 on-join:
   enabled: false
   only-first-join: false

@@ -12,6 +12,10 @@ It is designed for **safety-first teleportation**, **cross-platform compatibilit
 
 - Modrinth: https://modrinth.com/plugin/ezplugins-ezrtp
 
+Playing singleplayer? Plugins don't run there, so see the separate
+EzRTP Singleplayer mod for [Fabric](ezrtp-fabric/README.md) or
+[Forge](ezrtp-forge/README.md).
+
 ## Other resource pages
 
 - SpigotMC: https://www.spigotmc.org/resources/1-19-1-21-%E2%AC%85%EF%B8%8F-ezrtp-%E2%9E%A1%EF%B8%8F-highly-configurable-rtp-plugin-for-minecraft-servers.129828/
