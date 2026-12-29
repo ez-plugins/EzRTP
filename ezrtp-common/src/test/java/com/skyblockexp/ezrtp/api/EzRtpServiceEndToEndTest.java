@@ -82,6 +82,8 @@ class EzRtpServiceEndToEndTest {
         var future = service.generateSafeLocationForChunk(null, 0, 0, null);
         assertNotNull(future);
 
+        assertNotNull(service.generateFreshLocationForCache(null, null));
+
         service.shutdown();
     }
 }
