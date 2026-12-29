@@ -1,0 +1,140 @@
+name: Singleplayer Release
+
+# Releases EzRTP Singleplayer: one jar for Fabric and Forge. Fires on singleplayer-vX.Y.Z tags,
+# or manually. Plugin releases use vX.Y.Z tags and release.yml.
+on:
+  push:
+    tags:
+      - 'singleplayer-v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 1.0.0)'
+        required: true
+
+concurrency:
+  group: release-singleplayer
+
+jobs:
+  release:
+    name: Singleplayer Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Inputs and ref names go through the environment so they are never parsed as shell code.
+      - name: Resolve version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${INPUT_VERSION:-${REF_NAME#singleplayer-v}}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'${VERSION}' is not a version like 1.0.0"
+            exit 1
+          fi
+          echo "version=${VERSION}"     >> "$GITHUB_OUTPUT"
+          echo "tag=singleplayer-v${VERSION}"  >> "$GITHUB_OUTPUT"
+
+      # Before anything is built or tagged: no notes, no release.
+      - name: Extract changelog for this version
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          awk -v hdr="## ${VERSION}" \
+            '/^## / && p { exit }
+             $0 == hdr { p=1; next }
+             p { print }' \
+            ezrtp-universal/CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::ezrtp-universal/CHANGELOG.md has no '## ${VERSION}' section"
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build and test Fabric
+        working-directory: ezrtp-fabric
+        run: ./gradlew build -Pversion="${{ steps.meta.outputs.version }}"
+
+      - name: Build and test Forge
+        working-directory: ezrtp-forge
+        run: ./gradlew build -Pversion="${{ steps.meta.outputs.version }}"
+
+      - name: Merge into one jar
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p ezrtp-universal/build
+          python3 ezrtp-universal/merge.py \
+            "ezrtp-fabric/build/libs/ezrtp-fabric-${VERSION}.jar" \
+            "ezrtp-forge/build/libs/ezrtp-forge-${VERSION}.jar" \
+            "ezrtp-universal/build/ezrtp-singleplayer-${VERSION}.jar"
+
+      - name: Create and push tag if missing
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if ! git rev-parse --verify --quiet "refs/tags/${TAG}" > /dev/null; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag "${TAG}"
+            git push origin "${TAG}"
+          fi
+
+      # --latest=false keeps the plugin release marked as latest; its update checker reads that.
+      # On a re-run the published jar is fetched back, so GitHub and Modrinth get the same file.
+      - name: Create GitHub Release, or reuse the existing one
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          JAR="ezrtp-singleplayer-${VERSION}.jar"
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release download "${TAG}" --pattern "${JAR}" --dir ezrtp-universal/build --clobber
+          else
+            gh release create "${TAG}" \
+              --latest=false \
+              --title "EzRTP Singleplayer ${VERSION}" \
+              --notes-file release-notes.md \
+              "ezrtp-universal/build/${JAR}"
+          fi
+
+      # The mod shares the plugin's project. The plugin's update checker asks only for plugin
+      # loaders, so these uploads never show up there as a plugin update.
+      - name: Release to Modrinth
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ezplugins-ezrtp
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          name: "EzRTP Singleplayer ${{ steps.meta.outputs.version }}"
+          version: "${{ steps.meta.outputs.version }}+singleplayer"
+          version-type: release
+          modrinth-featured: false
+          files: ezrtp-universal/build/ezrtp-singleplayer-${{ steps.meta.outputs.version }}.jar
+          loaders: |
+            fabric
+            forge
+          game-versions: |
+            26.4
+            26.4.1
+          java: 25
+          # Fabric needs Fabric API, Forge does not, and Modrinth cannot say that per loader.
+          dependencies: fabric-api(optional)
+          changelog-file: release-notes.md
