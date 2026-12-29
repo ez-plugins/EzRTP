@@ -11,9 +11,12 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -36,11 +39,16 @@ import static org.mockito.Mockito.*;
 
 class EzRtpConfigurationTest {
 
-    static {
-        // Ensure Bukkit API classes are mocked for all tests
-        try {
-            mockStatic(org.bukkit.Bukkit.class);
-        } catch (Throwable ignored) {}
+    private static MockedStatic<org.bukkit.Bukkit> bukkit;
+
+    @BeforeAll
+    static void mockBukkit() {
+        bukkit = mockStatic(org.bukkit.Bukkit.class);
+    }
+
+    @AfterAll
+    static void releaseBukkit() {
+        bukkit.close();
     }
 
     private Logger logger;

@@ -8,6 +8,19 @@ Release tags use the `v` prefix (e.g. `v3.0.2`).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Biome pre-cache warm-up took locations out of the cache and put the same ones back, so the
+  cache barely grew while the log reported the full warm-up size. Warm-up and the refill after a
+  teleport now always search the world. Servers with a large `warmup-size` will see warm-up do
+  more searching than before.
+- One failed warm-up search ended the whole warm-up.
+- Background cache searches no longer count as failed teleports in `/rtp stats`.
+
+---
+
 ## [3.7.1] - 2026-12-26
 
 **Behaviour change:** `/rtp <center-name>` and `/rtp <region-id>` now follow the same cooldown
