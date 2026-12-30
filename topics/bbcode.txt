@@ -148,3 +148,6 @@ Questions or bugs: [URL='https://discord.gg/yWP95XfmBS']Discord[/URL] or [URL='h
 [IMG]https://bstats.org/signatures/bukkit/ezrtp.svg[/IMG]
 
 [URL='https://modrinth.com/collection/Q98Ov6dA'][IMG]https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png[/IMG][/URL]
+
+[CENTER][URL='https://discord.gg/yWP95XfmBS'][IMG]https://raw.githubusercontent.com/ez-plugins/EzRTP/v3.x/topics/images/discord-pings-button.png[/IMG][/URL][/CENTER]
+Only want EzRTP release news? Join the Discord and pick the EzRTP role under Channels & Roles. Releases ping that role instead of everyone.

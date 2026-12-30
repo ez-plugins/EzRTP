@@ -162,3 +162,7 @@ Release notes are in the [changelog](https://github.com/ez-plugins/EzRTP/blob/v3
 ![Usage of the RTP plugin](https://bstats.org/signatures/bukkit/ezrtp.svg)
 
 [![Try Other EzPlugins](https://i.ibb.co/PzfjNjh0/ezplugins-try-other-plugins.png)](https://modrinth.com/collection/Q98Ov6dA)
+
+[![Get EzRTP release pings on Discord](https://raw.githubusercontent.com/ez-plugins/EzRTP/v3.x/topics/images/discord-pings-button.png)](https://discord.gg/yWP95XfmBS)
+
+Only want EzRTP release news? Join the Discord and pick the EzRTP role under Channels & Roles. Releases ping that role instead of everyone.
